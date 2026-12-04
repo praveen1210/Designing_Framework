@@ -24,7 +24,7 @@ NUMERIC_INPUTS = ["top_of_stub_height", "conc_to_gl", "stub_below_gl", "leg_widt
 TEXT_INPUTS = ["leg_size_text_2", "leg_size_text_3", "hole_text", "slotted_hole_text", "angle_size_text"]
 LABEL_KEYS = ["tower_slope_label", "rev_date", "rev_no", "rev_desc", "rev_designed", "rev_checked", "rev_drawn",
               "rev_checked_2", "rev_approved", "client", "project", "dsgn_name", "drwn_name", "chkd_name",
-              "appd_name", "dsgn_date", "drwn_date", "chkd_date", "appd_date"]
+              "appd_name", "dsgn_date", "drwn_date", "chkd_date", "appd_date", "job_no", "title"]
 
 
 def text(v):

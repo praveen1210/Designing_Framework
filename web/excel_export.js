@@ -3,13 +3,13 @@
  * excel_template.js) with the values from the page and returns a new .xlsx.
  *
  *  - every sheet (BODY EXTN, LEG EXTN, RC) is filled with its own values
- *  - formulas are kept; cached results are removed and Excel is told to
- *    recalculate on open, so the tables are Excel's own result
+ *  - values only: every formula on the drawing (table, slope lengths, linked
+ *    title-block cells) is replaced by the value the engine calculated, and the
+ *    calculation rows under the drawing (row 85 down) are removed, so the file,
+ *    its print-out and its PDF show the drawing only
  *  - pictures, shapes and print settings are untouched (XML-level edit)
  *  - the client logo picture is swapped for the chosen logo, per sheet
  *  - the empty balloon circle next to the angle size gets its number (51)
- *  - title-block "link" fields left blank keep their Excel formula;
- *    RC C25 left blank becomes =C27+C29
  *
  * Which cell holds which value comes from prop_engine.js (SHEET_CELLS).
  * No libraries: reads the zip with the browser's DecompressionStream and writes
@@ -23,9 +23,15 @@
 
   const NUMERIC = ["top_of_stub_height", "conc_to_gl", "stub_below_gl", "leg_width", "plate_dim_1", "plate_dim_2",
     "hole_gap", "slope_vertical", "slope_horizontal", "base_width_conc_lvl", "rc_conc_to_gl", "rc_height"];
-  const TEXT = ["leg_size_text_2", "leg_size_text_3", "hole_text", "slotted_hole_text", "angle_size_text",
-    "tower_slope_label", "rev_date", "rev_desc", "rev_checked_2", "client", "project",
-    "dsgn_name", "drwn_name", "chkd_name", "appd_name", "dsgn_date", "drwn_date"];
+  const TEXT = ["leg_size_text_2", "leg_size_text_3", "hole_text", "slotted_hole_text", "angle_size_text"];
+  // title-block text, written as the page shows it (links already followed)
+  const LABELS = ["tower_slope_label", "rev_date", "rev_desc", "rev_designed", "rev_checked", "rev_drawn",
+    "rev_checked_2", "rev_approved", "client", "project", "dsgn_name", "drwn_name", "chkd_name", "appd_name",
+    "dsgn_date", "drwn_date", "chkd_date", "appd_date", "job_no", "title"];
+  // calculated labels on the drawing -> result field
+  const CALC = { gauge_half: "gauge_half", gauge_half_2: "gauge_half", slope_horizontal_2: "slope_horizontal_2",
+    slope_face_length: "slope_face_length", slope_develop_length: "slope_develop_length" };
+  const LAST_DRAWING_ROW = 84;   // print area ends here; the calculation block sits below
   const AUTO = ["rev_no"];   // number if it looks like one (Excel stores 0 as a number)
 
   // ---------------- zip ----------------
@@ -104,7 +110,7 @@
   const looksNumber = v => /^-?\d+(\.\d+)?$/.test(String(v).trim());
   const isBlank = v => v == null || String(v).trim() === "";
 
-  function setCell(xml, ref, value, how) {   // how: "num" | "text" | "formula"
+  function setCell(xml, ref, value, how) {   // how: "num" | "text"
     const re = new RegExp(`<c r="${ref}"(\\s+s="\\d+")?[^>]*?(?:/>|>[\\s\\S]*?</c>)`);
     const m = xml.match(re);
     if (!m) throw new Error("Cell " + ref + " not found in template");
@@ -112,32 +118,40 @@
     let cell;
     if (isBlank(value)) cell = `<c r="${ref}"${style}/>`;
     else if (how === "num") cell = `<c r="${ref}"${style}><v>${Number(value)}</v></c>`;
-    else if (how === "formula") cell = `<c r="${ref}"${style}><f>${esc(value)}</f></c>`;
     else cell = `<c r="${ref}"${style} t="inlineStr"><is><t xml:space="preserve">${esc(value)}</t></is></c>`;
     return xml.replace(re, cell);
   }
 
-  function fillSheet(xml, inputs, cells, sheet) {
+  const rowOf = ref => Number(ref.replace(/[A-Z]/g, ""));
+
+  function fillSheet(xml, inputs, cells, sheet, res) {
+    // inputs
     for (const key of NUMERIC) {
-      if (!cells[key]) continue;
-      const v = inputs[key];
-      if (key === "conc_to_gl" && sheet === "SST-RC" && isBlank(v)) {   // "2225 = 225 + 2000"
-        xml = setCell(xml, cells[key], `${cells.rc_conc_to_gl}+${cells.rc_height}`, "formula");
-        continue;
-      }
+      if (!cells[key] || rowOf(cells[key]) > LAST_DRAWING_ROW) continue;   // F91 lives in the removed block
+      const v = key === "conc_to_gl" ? res.conc_to_gl : inputs[key];      // RC: blank C25 = C27 + C29
       if (!isFinite(Number(v)) || isBlank(v)) throw new Error(key + " must be a number");
       xml = setCell(xml, cells[key], v, "num");
     }
     for (const key of TEXT) if (cells[key]) xml = setCell(xml, cells[key], inputs[key] ?? "", "text");
     for (const key of AUTO) if (cells[key]) xml = setCell(xml, cells[key], inputs[key] ?? "", looksNumber(inputs[key]) ? "num" : "text");
-    for (const key of ["rev_designed", "rev_checked", "rev_drawn", "rev_approved", "chkd_date", "appd_date"]) {
-      if (cells[key] && !isBlank(inputs[key])) xml = setCell(xml, cells[key], inputs[key], "text");  // blank: keep formula
-    }
-    const doc = String(inputs.doc_no || "");
-    cells.doc_no.forEach((ref, i) => { const ch = doc[i] || ""; xml = setCell(xml, ref, ch, /^\d$/.test(ch) ? "num" : "text"); });
-    // drop cached formula results so Excel shows its own fresh result
-    xml = xml.replace(/<c ([^>]*?)>(<f[^>]*(?:\/>|>[^<]*<\/f>))<v>[^<]*<\/v><\/c>/g,
-      (all, attrs, f) => `<c ${attrs.replace(/\s+t="[^"]*"/, "")}>${f}</c>`);
+    for (const key of LABELS) if (cells[key]) xml = setCell(xml, cells[key], res.labels[key], "text");
+    res.labels.doc_no.forEach((ch, i) => { xml = setCell(xml, cells.doc_no[i], ch, /^\d$/.test(ch) ? "num" : "text"); });
+    // calculated values instead of formulas
+    for (const [key, field] of Object.entries(CALC)) if (cells[key]) xml = setCell(xml, cells[key], res[field], "num");
+    res.rows.forEach((row, i) => {
+      for (const [col, key] of cells.table) xml = setCell(xml, `${col}${74 + i}`, row[key], "num");
+    });
+    // any formula still on the drawing (none expected): keep Excel's saved result as a plain value
+    xml = xml.replace(/<c ([^>]*?)>(<f[^>]*(?:\/>|>[^<]*<\/f>))(<v>[^<]*<\/v>)?<\/c>/g, (all, attrs, f, v) => {
+      if (typeof console !== "undefined") console.warn("Excel export: formula left on sheet", attrs);
+      return v ? `<c ${attrs}>${v}</c>` : `<c ${attrs.replace(/\s+t="[^"]*"/, "")}/>`;
+    });
+    // remove the calculation rows under the drawing, and their merged cells
+    xml = xml.replace(/<row r="(\d+)"[^>]*?(?:\/>|>[\s\S]*?<\/row>)/g, (row, r) => (Number(r) > LAST_DRAWING_ROW ? "" : row));
+    xml = xml.replace(/<mergeCell ref="[A-Z]+(\d+):[A-Z]+(\d+)"\/>/g, (m, r1, r2) => (Math.max(r1, r2) > LAST_DRAWING_ROW ? "" : m));
+    const merges = (xml.match(/<mergeCell /g) || []).length;
+    xml = xml.replace(/<mergeCells count="\d+">/, `<mergeCells count="${merges}">`).replace(/<mergeCells count="0"><\/mergeCells>/, "");
+    xml = xml.replace(/<dimension ref="([A-Z]+\d+):([A-Z]+)\d+"\/>/, `<dimension ref="$1:$2${LAST_DRAWING_ROW}"/>`);
     return xml;
   }
 
@@ -199,7 +213,8 @@
     for (const [key, p] of Object.entries(parts)) {
       if (!states[key]) continue;
       const cells = engine.SHEET_CELLS[key];
-      edits[p.sheet] = fillSheet(await text(p.sheet), states[key], cells, key);
+      const res = engine.calculate(states[key], key);
+      edits[p.sheet] = fillSheet(await text(p.sheet), res.inputs, cells, key, res);
       if (!p.drawing) continue;
       const drawingXml = await text(p.drawing);
       edits[p.drawing] = fillBalloon(drawingXml, states[key].balloon_mark);
@@ -212,8 +227,6 @@
         added.push({ name: "xl/media/" + media, data: png });
       }
     }
-    // recalculate everything when Excel opens the file
-    edits["xl/workbook.xml"] = wb.replace(/<calcPr[^>]*\/>/, m => m.replace(/\s*fullCalcOnLoad="[^"]*"/, "").replace("/>", ' fullCalcOnLoad="1"/>'));
     let ct = (await text("[Content_Types].xml")).replace(/<Override PartName="\/xl\/calcChain.xml"[^>]*\/>/, "");
     if (!/Extension="png"/i.test(ct)) ct = ct.replace("</Types>", '<Default Extension="png" ContentType="image/png"/></Types>');
     edits["[Content_Types].xml"] = ct;
@@ -229,5 +242,5 @@
     return writeZip(entries);
   }
 
-  return { build };
+  return { build, _readZip: readZip, _inflate: inflate };   // _ = for tests
 });

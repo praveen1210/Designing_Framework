@@ -4,17 +4,40 @@
 <meta charset="utf-8">
 <title>PROP TYPE SST FOR RECTANGULAR TOWER</title>
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<script>
+  // theme before first paint: saved choice, else the system setting
+  (function () { var t; try { t = localStorage.getItem("designFramework.theme"); } catch (e) {}
+    if (t !== "dark" && t !== "light") t = window.matchMedia && matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+    document.documentElement.setAttribute("data-theme", t); })();
+</script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&family=Barlow+Condensed:wght@500;600&display=swap" rel="stylesheet">
 <style>
   /* Drafting-sheet look: ruled title-block panels, ink navy + cobalt rules,
-     marker yellow = "you can edit this" (as in the Excel). */
+     marker yellow = "you can edit this" (as in the Excel). Light and dark themes;
+     the drawing itself always stays a white sheet. */
   :root {
-    --paper:#ffffff; --ink:#18233a; --pencil:#5b6475; --cobalt:#2350a0; --cobalt-dark:#1a3d7c;
-    --rule:#c9d2e0; --rule-soft:#e4e9f1; --marker:#ffe45c; --marker-soft:#fffbe0; --table:#f3f5f9; --err:#b42318;
+    --paper:#ffffff; --surface:#ffffff; --hover:#f3f5f9; --ink:#18233a; --pencil:#5b6475; --faint:#8f97a6;
+    --frame:#18233a; --rule:#c9d2e0; --rule-soft:#e4e9f1;
+    --cobalt:#2350a0; --cobalt-dark:#1a3d7c; --on-cobalt:#ffffff;
+    --marker:#ffe45c; --marker-edge:#d9bf2b; --field:#fffbe0; --field-hover:#fff7c7; --field-focus:#ffffff;
+    --table:#f3f5f9; --grid:#e4e9f1; --track:#cfd6e2;
+    --err:#b42318; --err-bg:#fef3f2; --err-line:#fecdca;
+    --sheet-shadow:0 0 0 1px #c9d2e0, 0 8px 24px -12px rgba(24,35,58,.45);
     --display:"Barlow Condensed", "Arial Narrow", "Segoe UI", sans-serif;
     --body:"Barlow", "Segoe UI", Roboto, Arial, sans-serif;
+    color-scheme: light;
+  }
+  [data-theme="dark"] {
+    --paper:#0e1420; --surface:#141c2b; --hover:#1c2638; --ink:#e3e9f3; --pencil:#9aa6ba; --faint:#6f7b90;
+    --frame:#3b4a66; --rule:#2e3b55; --rule-soft:#222d42;
+    --cobalt:#7aa2ff; --cobalt-dark:#9bb9ff; --on-cobalt:#0e1420;
+    --marker:#e6c935; --marker-edge:#b89f22; --field:#1d2230; --field-hover:#232a3a; --field-focus:#0e1420;
+    --table:#0a0f19; --grid:#172033; --track:#3a465e;
+    --err:#ff8a80; --err-bg:#2a1416; --err-line:#5c2a2d;
+    --sheet-shadow:0 0 0 1px #2e3b55, 0 10px 30px -10px rgba(0,0,0,.8);
+    color-scheme: dark;
   }
   * { box-sizing:border-box; }
   html, body { margin:0; background:var(--paper); color:var(--ink); font:15px/1.45 var(--body); }
@@ -24,33 +47,38 @@
 
   /* ---------- header: title + ruled toolbar strip ---------- */
   header { position:sticky; top:0; z-index:30; background:var(--paper); }
-  .title { text-align:center; padding:18px 16px 12px; border-top:4px solid var(--cobalt); }
+  .title { position:relative; text-align:center; padding:18px 64px 12px; border-top:4px solid var(--cobalt); }
   .title h1 { margin:0; font:600 30px/1.1 var(--display); letter-spacing:.04em; }
   .title .sheet { margin-top:4px; color:var(--pencil); font-size:14px; }
   .title .sheet b { color:var(--ink); font-weight:600; }
-  .toolbar { display:flex; justify-content:center; align-items:stretch; flex-wrap:wrap; border-top:1px solid var(--rule); border-bottom:2px solid var(--ink); }
+  .theme { position:absolute; right:16px; top:50%; transform:translateY(-50%); display:inline-flex; align-items:center; gap:6px;
+    border:1px solid var(--rule); background:var(--surface); border-radius:20px; padding:6px 12px; cursor:pointer; font-size:13px; color:var(--pencil); }
+  .theme:hover { color:var(--ink); border-color:var(--frame); }
+  .toolbar { display:flex; justify-content:center; align-items:stretch; flex-wrap:wrap; border-top:1px solid var(--rule); border-bottom:2px solid var(--frame); }
   .toolbar > * { border-left:1px solid var(--rule); }
   .toolbar > *:last-child { border-right:1px solid var(--rule); }
   .type-cell { display:flex; align-items:center; gap:10px; padding:8px 14px; }
   .type-cell label { font:600 15px var(--display); letter-spacing:.03em; color:var(--pencil); }
-  select.type { appearance:none; -webkit-appearance:none; font:600 17px var(--display); letter-spacing:.03em; padding:6px 34px 6px 12px; border:1.5px solid var(--ink); border-radius:4px; cursor:pointer;
-    background:#fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8'%3E%3Cpath d='M1 1l5 5 5-5' fill='none' stroke='%2318233a' stroke-width='2'/%3E%3C/svg%3E") no-repeat right 12px center; }
+  select.type { appearance:none; -webkit-appearance:none; font:600 17px var(--display); letter-spacing:.03em; padding:6px 34px 6px 12px;
+    border:1.5px solid var(--frame); border-radius:4px; cursor:pointer; background-color:var(--surface);
+    background-image:linear-gradient(45deg, transparent 50%, var(--ink) 50%), linear-gradient(135deg, var(--ink) 50%, transparent 50%);
+    background-position:calc(100% - 17px) 52%, calc(100% - 12px) 52%; background-size:5px 5px; background-repeat:no-repeat; }
   .tb { display:flex; align-items:center; gap:8px; padding:0 16px; min-height:52px; border:0; border-left:1px solid var(--rule); background:var(--paper); cursor:pointer; font-weight:500; white-space:nowrap; }
-  .tb:hover { background:var(--table); }
-  .tb.primary { background:var(--cobalt); color:#fff; border-left-color:var(--cobalt); }
-  .tb.primary:hover { background:var(--cobalt-dark); }
-  .tb:disabled { opacity:.6; cursor:wait; }
+  .tb:hover { background:var(--hover); }
+  /* a button is highlighted only while you click / while its action runs */
+  .tb:active, .tb.active { background:var(--cobalt); color:var(--on-cobalt); }
+  .tb:disabled { cursor:wait; }
   #err { text-align:center; color:var(--err); font-weight:600; }
-  #err:not(:empty) { padding:8px 16px; background:#fef3f2; border-bottom:1px solid #fecdca; }
+  #err:not(:empty) { padding:8px 16px; background:var(--err-bg); border-bottom:1px solid var(--err-line); }
 
   /* ---------- value panels, built like a drawing title block ---------- */
   main { max-width:1220px; margin:0 auto; padding:26px 20px 48px; }
   .intro { text-align:center; color:var(--pencil); margin:0 0 20px; }
-  .intro .mark { display:inline-block; width:22px; height:10px; background:var(--marker); border:1px solid #d9bf2b; vertical-align:-1px; margin:0 4px; }
+  .intro .mark { display:inline-block; width:22px; height:10px; background:var(--marker); border:1px solid var(--marker-edge); vertical-align:-1px; margin:0 4px; }
   .groups { display:grid; grid-template-columns:repeat(3, minmax(0,1fr)); gap:18px; align-items:stretch; }
-  .panel { border:1.5px solid var(--ink); background:var(--paper); }
+  .panel { border:1.5px solid var(--frame); background:var(--surface); }
   .panel.wide { grid-column:span 3; }
-  .panel h3 { margin:0; padding:7px 12px 6px; font:600 18px var(--display); letter-spacing:.03em; border-bottom:1.5px solid var(--ink); display:flex; align-items:center; gap:8px; }
+  .panel h3 { margin:0; padding:7px 12px 6px; font:600 18px var(--display); letter-spacing:.03em; border-bottom:1.5px solid var(--frame); display:flex; align-items:center; gap:8px; }
   .panel h3 svg { color:var(--cobalt); }
   .rows { display:grid; grid-template-columns:1fr; }
   .wide .rows { grid-template-columns:repeat(3, minmax(0,1fr)); }
@@ -63,52 +91,55 @@
   .row.full > .lbl { padding-bottom:0; color:var(--pencil); font-size:13px; }
   .row.full > .val { border-left:0; padding:4px 10px 10px; }
   .row.span3 { grid-column:span 3; }
+  .row.span2 { grid-column:span 2; }
   /* the editable value: marker-yellow strip on the left, like the yellow cells in the Excel */
-  .val input, .val textarea, .val select { width:100%; border:0; background:var(--marker-soft); padding:9px 10px 9px 13px; box-shadow:inset 4px 0 0 var(--marker); border-radius:0; font-size:15px; }
+  .val input, .val textarea, .val select { width:100%; border:0; background:var(--field); padding:9px 10px 9px 13px; box-shadow:inset 4px 0 0 var(--marker); border-radius:0; font-size:15px; }
   .row.full .val input, .row.full .val textarea { border:1px solid var(--rule); }
   .val textarea { resize:vertical; min-height:42px; line-height:1.35; }
-  .val input:hover, .val textarea:hover { background:#fff7c7; }
-  .val input:focus, .val textarea:focus { outline:none; background:#fff; box-shadow:inset 4px 0 0 var(--cobalt), 0 0 0 2px var(--cobalt); }
-  .val input.bad { background:#fef3f2; box-shadow:inset 4px 0 0 var(--err), 0 0 0 1.5px var(--err); }
-  .val input::placeholder { color:#8f97a6; font-style:italic; }
+  .val input:hover, .val textarea:hover { background:var(--field-hover); }
+  .val input:focus, .val textarea:focus { outline:none; background:var(--field-focus); box-shadow:inset 4px 0 0 var(--cobalt), 0 0 0 2px var(--cobalt); }
+  .val input.bad { background:var(--err-bg); box-shadow:inset 4px 0 0 var(--err), 0 0 0 1.5px var(--err); }
+  .val input::placeholder { color:var(--faint); font-style:italic; }
   .val .unit { position:absolute; right:10px; top:50%; transform:translateY(-50%); color:var(--pencil); font-size:13px; pointer-events:none; }
   .val input.has-unit { padding-right:36px; }
   .doc { font-family:"Barlow Condensed", var(--body); letter-spacing:.35em; font-size:17px !important; }
+  textarea.title-text { font-family:"Barlow Condensed", var(--body); font-size:17px; text-align:center; line-height:1.3; }
   .note { margin:0; padding:8px 12px; font-size:13px; color:var(--pencil); border-top:1px solid var(--rule-soft); }
-  .note i { font-style:italic; color:#8f97a6; }
+  .note i { font-style:italic; color:var(--faint); }
 
   .logo-row { display:flex; gap:6px; width:100%; }
   .logo-row select { flex:1; appearance:auto; }
-  .btn-s { display:inline-flex; align-items:center; gap:6px; padding:6px 10px; border:1px solid var(--ink); background:#fff; border-radius:4px; cursor:pointer; font-size:14px; white-space:nowrap; }
-  .btn-s:hover { background:var(--table); }
-  .logo-preview { margin-top:8px; height:58px; display:flex; align-items:center; justify-content:center; border:1px dashed var(--rule); background:repeating-linear-gradient(45deg,#fff 0 8px,#fafbfd 8px 16px); }
+  .btn-s { display:inline-flex; align-items:center; gap:6px; padding:6px 10px; border:1px solid var(--frame); background:var(--surface); border-radius:4px; cursor:pointer; font-size:14px; white-space:nowrap; }
+  .btn-s:hover { background:var(--hover); }
+  /* logos are drawn on a white card in both themes (they sit on the white drawing) */
+  .logo-preview { margin-top:8px; height:58px; display:flex; align-items:center; justify-content:center; border:1px dashed var(--rule); background:repeating-linear-gradient(45deg,#fff 0 8px,#f7f8fb 8px 16px); }
   .logo-preview img { max-height:48px; max-width:90%; }
-  .logo-preview .none { color:var(--pencil); font-size:13px; }
+  .logo-preview .none { color:#5b6475; font-size:13px; }
 
   /* ---------- drawing on a drafting table ---------- */
-  .drawing { margin-top:26px; border:1.5px solid var(--ink); background:var(--paper); }
-  .drawing .bar { display:flex; align-items:center; gap:10px; padding:8px 12px; border-bottom:1.5px solid var(--ink); flex-wrap:wrap; }
+  .drawing { margin-top:26px; border:1.5px solid var(--frame); background:var(--surface); }
+  .drawing .bar { display:flex; align-items:center; gap:10px; padding:8px 12px; border-bottom:1.5px solid var(--frame); flex-wrap:wrap; }
   .drawing .bar h2 { margin:0; font:600 19px var(--display); letter-spacing:.03em; flex:1; white-space:nowrap; }
   .switch { display:inline-flex; align-items:center; gap:8px; cursor:pointer; font-weight:500; user-select:none; }
   .switch input { position:absolute; opacity:0; width:1px; height:1px; }
-  .switch .track { width:36px; height:20px; border-radius:10px; background:#cfd6e2; position:relative; transition:background .15s; }
-  .switch .track::after { content:""; position:absolute; top:2px; left:2px; width:16px; height:16px; border-radius:50%; background:#fff; box-shadow:0 1px 2px rgba(24,35,58,.35); transition:left .15s; }
+  .switch .track { width:36px; height:20px; border-radius:10px; background:var(--track); position:relative; transition:background .15s; }
+  .switch .track::after { content:""; position:absolute; top:2px; left:2px; width:16px; height:16px; border-radius:50%; background:#fff; box-shadow:0 1px 2px rgba(0,0,0,.35); transition:left .15s; }
   .switch input:checked + .track { background:var(--cobalt); }
   .switch input:checked + .track::after { left:18px; }
   .switch input:focus-visible + .track { outline:2px solid var(--cobalt); outline-offset:2px; }
-  .switch .swatch { width:12px; height:12px; background:var(--marker); border:1px solid #d9bf2b; }
-  .tools { display:flex; align-items:stretch; border:1px solid var(--ink); border-radius:4px; overflow:hidden; }
-  .tool { border:0; border-left:1px solid var(--rule); background:#fff; padding:5px 10px; cursor:pointer; min-width:34px; display:inline-flex; align-items:center; justify-content:center; }
+  .switch .swatch { width:12px; height:12px; background:var(--marker); border:1px solid var(--marker-edge); }
+  .tools { display:flex; align-items:stretch; border:1px solid var(--frame); border-radius:4px; overflow:hidden; }
+  .tool { border:0; border-left:1px solid var(--rule); background:var(--surface); padding:5px 10px; cursor:pointer; min-width:34px; display:inline-flex; align-items:center; justify-content:center; }
   .tool:first-child { border-left:0; }
-  .tool:hover { background:var(--table); }
+  .tool:hover { background:var(--hover); }
   #zoomPct { min-width:56px; display:flex; align-items:center; justify-content:center; font-size:13px; color:var(--pencil); border-left:1px solid var(--rule); font-variant-numeric:tabular-nums; }
   .viewport { overflow:auto; height:74vh; min-height:360px; cursor:grab;
     background-color:var(--table);
-    background-image:linear-gradient(var(--rule-soft) 1px, transparent 1px), linear-gradient(90deg, var(--rule-soft) 1px, transparent 1px);
+    background-image:linear-gradient(var(--grid) 1px, transparent 1px), linear-gradient(90deg, var(--grid) 1px, transparent 1px);
     background-size:24px 24px; }
   .viewport.panning { cursor:grabbing; user-select:none; }
   .stage { padding:18px; width:max-content; min-width:100%; }
-  #sheet { display:block; background:#fff; margin:0 auto; box-shadow:0 0 0 1px var(--rule), 0 8px 24px -12px rgba(24,35,58,.45); }
+  #sheet { display:block; background:#fff; margin:0 auto; box-shadow:var(--sheet-shadow); }
   .drawing.min .viewport { display:none; }
   .drawing.min .bar { border-bottom:0; }
   .close-preview { display:none; }
@@ -123,14 +154,17 @@
   }
   @media (max-width:700px) {
     header { position:static; }
+    .title { padding:16px 16px 10px; }
     .title h1 { font-size:23px; }
+    .theme { position:static; transform:none; margin-top:10px; }
     .groups { grid-template-columns:1fr; } .panel.wide { grid-column:span 1; }
-    .wide .rows { grid-template-columns:1fr; } .row.span3 { grid-column:span 1; }
+    .wide .rows { grid-template-columns:1fr; } .row.span3, .row.span2 { grid-column:span 1; }
     .tb { padding:0 12px; }
   }
   @media (prefers-reduced-motion:reduce) { * { transition:none !important; } }
   @page { size:A3 landscape; margin:0; }
   @media print {
+    html, body { background:#fff; }
     header, .intro, .groups, .bar, #err { display:none !important; }
     main { max-width:none; padding:0; margin:0; }
     .drawing, .drawing.max { position:static; border:0; margin:0; display:block; }
@@ -161,12 +195,16 @@
   <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
   <symbol id="i-minus" viewBox="0 0 24 24"><path d="M5 12h14"/></symbol>
   <symbol id="i-upload" viewBox="0 0 24 24"><path d="M12 16V4M7 9l5-5 5 5"/><path d="M4 16v4h16v-4"/></symbol>
+  <symbol id="i-print" viewBox="0 0 24 24"><path d="M6 9V3h12v6"/><rect x="3" y="9" width="18" height="8" rx="1"/><path d="M6 14h12v7H6z"/></symbol>
+  <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></symbol>
+  <symbol id="i-moon" viewBox="0 0 24 24"><path d="M20 14.5A8 8 0 0 1 9.5 4 8 8 0 1 0 20 14.5z"/></symbol>
   <symbol id="i-trash" viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></symbol>
 </svg>
 <header>
   <div class="title">
     <h1>PROP TYPE SST FOR RECTANGULAR TOWER</h1>
     <div class="sheet" id="subTitle"></div>
+    <button class="theme" id="btnTheme" type="button"></button>
   </div>
   <nav class="toolbar" aria-label="Actions">
     <div class="type-cell">
@@ -178,7 +216,8 @@
     <button class="tb" id="btnLoad" title="Load values from a .json file"><svg class="i"><use href="#i-open"/></svg>Load inputs</button>
     <button class="tb" id="btnReset" title="Back to the values saved in the Excel for this prop type"><svg class="i"><use href="#i-reset"/></svg>Reset</button>
     <button class="tb" id="btnXlsx" title="Your PROP_Calculator workbook filled with these values (all prop types); Excel recalculates on open"><svg class="i"><use href="#i-xls"/></svg>Export Excel</button>
-    <button class="tb primary" id="btnPdf" title="Opens print: choose Save as PDF, A3 landscape, margins None"><svg class="i"><use href="#i-pdf"/></svg>Export PDF</button>
+    <button class="tb" id="btnPdf" title="Download the drawing as an A3 PDF file"><svg class="i"><use href="#i-pdf"/></svg>Export PDF</button>
+    <button class="tb" id="btnPrint" title="Print the drawing (A3 landscape)"><svg class="i"><use href="#i-print"/></svg>Print</button>
     <input type="file" id="fileLoad" accept=".json" hidden>
   </nav>
   <div id="err" role="alert"></div>
@@ -220,6 +259,7 @@
 <script src="logos.js"></script>
 <script src="excel_template.js"></script>
 <script src="excel_export.js"></script>
+<script src="pdf_export.js"></script>
 <script>
 (function () {
   "use strict";
@@ -279,10 +319,11 @@
       ["rev_approved", "Approved", "link"],
     ]},
     { title: "Title block", icon: "block", wide: true, fields: [
+      ["title", "Title", "title", { cls: "full span3" }],
       ["project", "Project", "area", { cls: "full span3" }],
-      ["dsgn_name", "DSGN name", "text"], ["drwn_name", "DRWN name", "text"], ["chkd_name", "CHKD name", "text"],
-      ["dsgn_date", "DSGN date", "text"], ["drwn_date", "DRWN date", "text"], ["chkd_date", "CHKD date", "link"],
-      ["appd_name", "APPD name", "text"], ["appd_date", "APPD date", "link"],
+      ["job_no", "Job No.", "text"], ["dsgn_name", "DSGN name", "text"], ["dsgn_date", "DSGN date", "text"],
+      ["drwn_name", "DRWN name", "text"], ["drwn_date", "DRWN date", "text"], ["chkd_name", "CHKD name", "text"],
+      ["chkd_date", "CHKD date", "link"], ["appd_name", "APPD name", "text"], ["appd_date", "APPD date", "link"],
       ["doc_no", "Doc. No. (20 boxes)", "doc"],
     ]},
   ];
@@ -354,6 +395,7 @@
       for (const [key, label, kind, o = {}] of fields) {
         let ctl;
         if (kind === "area") ctl = `<textarea data-key="${key}" id="f-${key}" rows="${key === "project" ? 4 : 2}"></textarea>`;
+        else if (kind === "title") ctl = `<textarea data-key="${key}" id="f-${key}" class="title-text" rows="5" spellcheck="false" title="One line per row, as on the drawing"></textarea>`;
         else if (kind === "doc") ctl = `<input data-key="${key}" id="f-${key}" class="doc" maxlength="20" spellcheck="false">`;
         else if (kind === "logo") ctl = `<div style="width:100%"><div class="logo-row"><select id="logoSel" data-key="logo" aria-label="Client logo"></select>
             <button class="btn-s" id="btnAddLogo" type="button" title="Upload a logo image (PNG/JPG)"><svg class="i"><use href="#i-upload"/></svg>Add logo</button>
@@ -365,7 +407,8 @@
           ctl = `<input data-key="${key}" id="f-${key}" data-kind="${kind}" ${kind === "num" || unit ? 'inputmode="decimal"' : ""} class="${unit ? "has-unit" : ""}">${unit ? '<span class="unit">mm</span>' : ""}`;
         }
         const full = (o.cls || "").includes("full") || kind === "doc";
-        const cls = ["row", full ? "full" : "", (o.cls || "").includes("span3") || kind === "doc" ? "span3" : ""].join(" ");
+        const cls = ["row", full ? "full" : "", (o.cls || "").includes("span3") || kind === "doc" ? "span3" : "",
+                     (o.cls || "").includes("span2") ? "span2" : ""].join(" ");
         const lab = kind === "logo" ? `<span class="lbl">${label}</span>` : `<label class="lbl" for="f-${key}">${label}</label>`;
         html += `<div class="${cls}">${lab}<div class="val">${ctl}</div></div>`;
       }
@@ -619,14 +662,67 @@
     setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 500);
   }
 
-  document.getElementById("btnPdf").onclick = () => {
+  // highlight a toolbar button only while its action runs
+  async function busy(btn, label, work) {
+    const old = btn.innerHTML;
+    btn.classList.add("active"); btn.disabled = true;
+    if (label) btn.lastChild.textContent = label;
+    try { return await work(); }
+    finally { btn.innerHTML = old; btn.disabled = false; setTimeout(() => btn.classList.remove("active"), 250); }
+  }
+
+  // drawing -> canvas (scale 1.5 = 300 dpi on A3), markers never included
+  function renderSheet(scale) {
+    const T = tpl();
+    drawFields(lastResult, false);
+    const clone = svg.cloneNode(true);
+    drawFields(lastResult, document.getElementById("chkHighlight").checked);
+    clone.removeAttribute("style");
+    clone.setAttribute("width", T.W * scale); clone.setAttribute("height", T.H * scale);
+    const xml = new XMLSerializer().serializeToString(clone);
+    return new Promise((resolve, reject) => {
+      const img = new Image();
+      img.onload = () => {
+        const c = document.createElement("canvas");
+        c.width = Math.round(T.W * scale); c.height = Math.round(T.H * scale);
+        const ctx = c.getContext("2d");
+        ctx.fillStyle = "#fff"; ctx.fillRect(0, 0, c.width, c.height);
+        ctx.drawImage(img, 0, 0, c.width, c.height);
+        resolve(c);
+      };
+      img.onerror = () => reject(new Error("the browser could not draw the sheet"));
+      img.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(xml);
+    });
+  }
+
+  const btnPdf = document.getElementById("btnPdf");
+  btnPdf.onclick = () => {
+    if (!lastResult) return;
+    if (typeof CompressionStream === "undefined") { showErr("Export PDF needs a current Chrome or Edge"); return; }
+    busy(btnPdf, "Creating PDF…", async () => {
+      try {
+        const c = await renderSheet(1.5);
+        const px = c.getContext("2d").getImageData(0, 0, c.width, c.height).data;
+        const rgb = new Uint8Array(c.width * c.height * 3);
+        for (let i = 0, j = 0; i < px.length; i += 4, j += 3) { rgb[j] = px[i]; rgb[j + 1] = px[i + 1]; rgb[j + 2] = px[i + 2]; }
+        const blob = await window.PdfExport.fromRgb(rgb, c.width, c.height, { title: E.SHEETS[sheet].title });
+        download(`${fileBase()}_${stamp()}.pdf`, blob);
+        showErr("");
+      } catch (e) { showErr("Export PDF failed: " + e.message); }
+    });
+  };
+
+  const btnPrint = document.getElementById("btnPrint");
+  btnPrint.onclick = () => {
     if (!lastResult) return;
     const before = view();
     if (before === "min") setView("normal");
+    btnPrint.classList.add("active");
     drawFields(lastResult, false);   // markers are never printed
     const restore = () => {
       drawFields(lastResult, document.getElementById("chkHighlight").checked);
       if (before === "min") setView("min");
+      btnPrint.classList.remove("active");
       window.removeEventListener("afterprint", restore);
     };
     window.addEventListener("afterprint", restore);
@@ -651,20 +747,41 @@
       img.src = d;
     });
   }
-  document.getElementById("btnXlsx").onclick = async () => {
-    const btn = document.getElementById("btnXlsx");
+  const btnXlsx = document.getElementById("btnXlsx");
+  btnXlsx.onclick = () => {
     if (!window.EXCEL_TEMPLATE || !window.ExcelExport) { showErr("Excel template missing (excel_template.js)"); return; }
     if (typeof DecompressionStream === "undefined") { showErr("Export Excel needs a current Chrome or Edge"); return; }
-    btn.disabled = true; btn.textContent = "Exporting…";
-    try {
-      const logos = {};
-      for (const s of SHEET_KEYS) logos[s] = await logoPngFor(s);
-      const blob = await window.ExcelExport.build(window.EXCEL_TEMPLATE.data, states, E, logos);
-      download(`PROP_Calculator_${stamp()}.xlsx`, blob);
-      showErr("");
-    } catch (e) { showErr("Excel export failed: " + e.message); }
-    finally { btn.disabled = false; btn.textContent = "Export Excel"; }
+    busy(btnXlsx, "Creating Excel…", async () => {
+      try {
+        const logos = {};
+        for (const s of SHEET_KEYS) logos[s] = await logoPngFor(s);
+        const blob = await window.ExcelExport.build(window.EXCEL_TEMPLATE.data, states, E, logos);
+        download(`PROP_Calculator_${stamp()}.xlsx`, blob);
+        showErr("");
+      } catch (e) { showErr("Export Excel failed: " + e.message); }
+    });
   };
+
+  // other toolbar buttons: brief highlight on click
+  ["btnPreview", "btnSave", "btnLoad", "btnReset"].forEach(id => {
+    const b = document.getElementById(id);
+    b.addEventListener("click", () => { b.classList.add("active"); setTimeout(() => b.classList.remove("active"), 300); });
+  });
+
+  // light / dark theme
+  const btnTheme = document.getElementById("btnTheme");
+  function paintThemeButton() {
+    const dark = document.documentElement.getAttribute("data-theme") === "dark";
+    btnTheme.innerHTML = dark ? '<svg class="i"><use href="#i-sun"/></svg>Light mode' : '<svg class="i"><use href="#i-moon"/></svg>Dark mode';
+    btnTheme.title = dark ? "Switch to light mode" : "Switch to dark mode";
+  }
+  btnTheme.onclick = () => {
+    const next = document.documentElement.getAttribute("data-theme") === "dark" ? "light" : "dark";
+    document.documentElement.setAttribute("data-theme", next);
+    store.set("designFramework.theme", next);
+    paintThemeButton();
+  };
+  paintThemeButton();
 
   document.getElementById("btnSave").onclick = () => {
     const st = state(), out = { sheet, inputs: st };

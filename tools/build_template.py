@@ -61,7 +61,7 @@ DRAWN_KEYS = [
     # title block
     "rev_date", "rev_no", "rev_desc", "rev_designed", "rev_checked", "rev_drawn", "rev_checked_2",
     "rev_approved", "client", "project", "dsgn_name", "drwn_name", "chkd_name", "appd_name",
-    "dsgn_date", "drwn_date", "chkd_date", "appd_date",
+    "dsgn_date", "drwn_date", "chkd_date", "appd_date", "job_no", "title",
 ]
 
 # Rotated dimension values stacked along one vertical dimension line, top to bottom.

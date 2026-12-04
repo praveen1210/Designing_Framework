@@ -1,7 +1,7 @@
 # PROP TYPE SST FOR RECTANGULAR TOWER — Design Framework
 
 Fill in the values and get the full GA sheet (drawing + body extension table) as a
-PDF, or your own Excel workbook filled with the same values.
+PDF file, a print-out, or your own Excel workbook filled with the same values.
 
 **Hosted:** https://praveen1210.github.io/Designing_Framework/
 (GitHub Pages, deployed from the `web/` folder by `.github/workflows/pages.yml` on every push to `pkr-sample`)
@@ -21,6 +21,7 @@ web/sst_*_template.js       drawing background + field positions per prop type (
 web/logos.js                default client logos (generated from logo/)
 web/excel_export.js         Export Excel: fills the workbook in the browser
 web/excel_template.js       the workbook itself, embedded (generated)
+web/pdf_export.js           Export PDF: writes the A3 PDF file in the browser
 logo/                       default client logos (PNG/JPG; file name = name in the dropdown)
 engine/prop_sst.py          same engine in Python (tests, batch / DXF later)
 tests/                      checks both engines against Excel-calculated values
@@ -36,6 +37,7 @@ lisp/PROP1_AUTO.LSP         parked until the AutoCAD requirement is final
    Grey text = the field follows the Excel formula (e.g. revision "Designed" = DSGN name);
    type to override, clear to follow again.
    RC: "Conc. level total" (C25) left blank = C27 + C29, like the "2225 = 225 + 2000" on the sheet.
+   Job No. and Title (one line per row, as on the drawing) are in the Title block panel.
 3. **Client logo**: pick ADANI / CPTCL / POWERGRID, or **Add logo** to upload another image.
    Added logos are kept in that browser; **Save inputs** puts the logo inside the .json so it
    travels with the file. To make a logo a default for everyone, put it in `logo/` and run
@@ -43,9 +45,13 @@ lisp/PROP1_AUTO.LSP         parked until the AutoCAD requirement is final
 4. **Preview** shows the drawing full screen (Esc to close). On the drawing: zoom − / + /
    Fit / 1:1 (Ctrl + wheel), drag to pan, minimize, maximize. **Input Markers** highlights the
    editable values on the drawing; they are never printed.
-5. **Export PDF** → print dialog → *Save as PDF*, A3, landscape, margins *None*.
+5. **Export PDF** downloads `PROP_<type>_<date>.pdf` (A3 landscape, 300 dpi). **Print** opens the
+   print dialog (A3, landscape, margins *None*).
 6. **Export Excel** → `PROP_Calculator_<date>.xlsx`: the workbook with all three prop types filled,
-   formulas kept (Excel recalculates on open), each sheet with its chosen logo and the balloon number.
+   each sheet with its chosen logo and the balloon number. Values only: the formulas on the drawing
+   are replaced by their values and the calculation rows under the drawing are removed, so the file
+   (and anything printed or saved from it) shows the drawing only.
+7. **Dark mode / Light mode** button at the top right; the choice is remembered. The drawing stays white.
 
 The calculation table and summary are not shown on the page; they appear on the drawing
 and in the exported Excel only.
@@ -56,6 +62,7 @@ and in the exported Excel only.
 pip install -r requirements.txt
 pytest -v                                 # Python engine vs Excel, all prop types
 node --test tests/engine_parity.test.js   # browser engine vs Excel, all prop types
+node --test tests/excel_export.test.js    # Export Excel: values only, nothing below the drawing
 ```
 
 For each prop type: the workbook as saved, plus different inputs recalculated by a

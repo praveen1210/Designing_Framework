@@ -147,3 +147,11 @@ def test_doc_no_one_char_per_box():
 
 def test_balloon_default_is_51():
     assert title_block(SstInputs())["balloon_mark"] == "51"
+
+
+def test_job_no_and_title_per_sheet():
+    body, rc = title_block(default_inputs("SST-BODY")), title_block(default_inputs("SST-RC"))
+    assert body["job_no"] == rc["job_no"] == "O24016-T-TL"
+    assert body["title"].startswith("GA OF PROP TYPE SST") and rc["title"].endswith("(ONE CORNER ONLY)")
+    assert (SHEET_CELLS["SST-BODY"]["title"], SHEET_CELLS["SST-RC"]["title"]) == ("R74", "T74")
+    assert (SHEET_CELLS["SST-BODY"]["job_no"], SHEET_CELLS["SST-RC"]["job_no"]) == ("N73", "P73")

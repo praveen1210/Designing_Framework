@@ -37,6 +37,12 @@ PROJECT_TEXT = (
 )
 
 
+TITLE_BODY = ('GA OF PROP TYPE SST\n(-3M TO 9M EXTN.)\nFOR TOWER TYPE-"DC(15°-30°)"\n'
+              '(765KV D/C HEXA. ACSR ZEBRA) \n(WIND ZONE - 3)')
+TITLE_RC = ('GA OF 2M RC PROP TYPE SST\n(-3M TO 9M EXTN.)\nFOR TOWER TYPE-"DC(15°-30°)"\n'
+            '(765KV D/C HEXA. ACSR ZEBRA) \n(WIND ZONE - 3)\n(ONE CORNER ONLY)')
+
+
 # ---------------- which cell holds what, per sheet ----------------
 def _col_num(c: str) -> int:
     v = 0
@@ -74,6 +80,7 @@ BASE_CELLS = {
     "client": "L65", "project": "N71",
     "dsgn_name": "N75", "drwn_name": "N76", "chkd_name": "N77", "appd_name": "N78",
     "dsgn_date": "P75", "drwn_date": "P76", "chkd_date": "P77", "appd_date": "P78",
+    "job_no": "N73", "title": "R74",
 }
 NOT_SHIFTED = {"top_of_stub_height", "conc_to_gl", "stub_below_gl", "leg_width",
                "leg_size_text_2", "leg_size_text_3", "base_width_conc_lvl"}
@@ -160,6 +167,8 @@ class SstInputs:
     chkd_date: str = ""        # blank = Excel link (DSGN date)
     appd_date: str = ""        # blank = Excel link (CHKD date)
     doc_no: str = "O240-T-TL-0S-DC-XXXX"
+    job_no: str = "O24016-T-TL"
+    title: str = TITLE_BODY
 
     @classmethod
     def from_dict(cls, d: dict, sheet: str = "SST-BODY") -> "SstInputs":
@@ -172,7 +181,7 @@ def default_inputs(sheet: str = "SST-BODY") -> SstInputs:
     if sheet == "SST-LEG":
         return SstInputs(base_width_conc_lvl=455055)
     if sheet == "SST-RC":
-        return SstInputs(conc_to_gl="")   # C25 = C27 + C29
+        return SstInputs(conc_to_gl="", title=TITLE_RC)   # C25 = C27 + C29
     return SstInputs()
 
 
@@ -248,7 +257,7 @@ def title_block(inp: SstInputs) -> dict:
         "rev_drawn": pick(inp.rev_drawn, inp.chkd_name),
         "rev_checked_2": inp.rev_checked_2,
         "rev_approved": pick(inp.rev_approved, inp.appd_name),
-        "client": inp.client, "project": inp.project,
+        "client": inp.client, "project": inp.project, "job_no": inp.job_no, "title": inp.title,
         "dsgn_name": inp.dsgn_name, "drwn_name": inp.drwn_name, "chkd_name": inp.chkd_name, "appd_name": inp.appd_name,
         "dsgn_date": inp.dsgn_date, "drwn_date": inp.drwn_date,
         "chkd_date": chkd_date, "appd_date": pick(inp.appd_date, chkd_date),

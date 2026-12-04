@@ -33,6 +33,9 @@
 
   const PROJECT_TEXT = 'TRANSMISSION LINE PACKAGE TL04 FOR ±800KV HVDC BIPOLE LINE (HEXA LAPWING) BETWEEN KPS2 (HVDC) & NAGPUR (HVDC) (WITH DEDICATED METALLIC RETURN) - PART-4 ASSOCIATED WITH "TRANSMISSION SYSTEM FOR EVACUATION OF POWER FROM POTENTIAL RENEWABLE ENERGY ZONE IN KHAVDA AREA OF GUJARAT UNDER PHASE-V (8GW) PART A" THROUGH TARIFF BASED COMPETITIVE BIDDING (TBCB) ROUTE; SPECIFICATION NO.: CC/T/W-TW/DOM/A04/24/04450';
 
+  const TITLE_BODY = 'GA OF PROP TYPE SST\n(-3M TO 9M EXTN.)\nFOR TOWER TYPE-"DC(15°-30°)"\n(765KV D/C HEXA. ACSR ZEBRA) \n(WIND ZONE - 3)';
+  const TITLE_RC = 'GA OF 2M RC PROP TYPE SST\n(-3M TO 9M EXTN.)\nFOR TOWER TYPE-"DC(15°-30°)"\n(765KV D/C HEXA. ACSR ZEBRA) \n(WIND ZONE - 3)\n(ONE CORNER ONLY)';
+
   const DEFAULT_INPUTS = {
     top_of_stub_height: 774.29,   // C18 (RC: C17)
     conc_to_gl: 225,              // C25 (RC: C25 = C27 + C29, see below)
@@ -68,7 +71,9 @@
     dsgn_date: "03.12.25", drwn_date: "03.12.25",
     chkd_date: "",      // blank = Excel link (DSGN date)
     appd_date: "",      // blank = Excel link (CHKD date)
-    doc_no: "O240-T-TL-0S-DC-XXXX"   // one character per box, 20 boxes
+    doc_no: "O240-T-TL-0S-DC-XXXX",  // one character per box, 20 boxes
+    job_no: "O24016-T-TL",
+    title: TITLE_BODY                 // drawing title (one line per row)
   };
 
   // Values saved in the Excel for each sheet
@@ -79,6 +84,7 @@
       d.rc_conc_to_gl = 225;   // C27
       d.rc_height = 2000;      // C29
       d.conc_to_gl = "";       // C25: blank = C27 + C29 (Excel shows "2225 = 225 + 2000")
+      d.title = TITLE_RC;
     }
     return d;
   }
@@ -108,6 +114,7 @@
     client: "L65", project: "N71",
     dsgn_name: "N75", drwn_name: "N76", chkd_name: "N77", appd_name: "N78",
     dsgn_date: "P75", drwn_date: "P76", chkd_date: "P77", appd_date: "P78",
+    job_no: "N73", title: "R74",
   };
   const NOT_SHIFTED = ["top_of_stub_height", "conc_to_gl", "stub_below_gl", "leg_width",
     "leg_size_text_2", "leg_size_text_3", "base_width_conc_lvl"];
@@ -158,7 +165,7 @@
       rev_drawn: pick(p.rev_drawn, p.chkd_name),
       rev_checked_2: p.rev_checked_2,
       rev_approved: pick(p.rev_approved, p.appd_name),
-      client: p.client, project: p.project,
+      client: p.client, project: p.project, job_no: p.job_no, title: p.title,
       dsgn_name: p.dsgn_name, drwn_name: p.drwn_name, chkd_name: p.chkd_name, appd_name: p.appd_name,
       dsgn_date: p.dsgn_date, drwn_date: p.drwn_date, chkd_date: chkdDate, appd_date: pick(p.appd_date, chkdDate),
     };
