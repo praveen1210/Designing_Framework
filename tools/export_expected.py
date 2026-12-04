@@ -1,58 +1,53 @@
 """
-Read the inputs and calculated results that Excel saved in the workbook and
-write them as a golden test case (JSON).
+Read the inputs and results that Excel saved in the workbook and write them as
+golden test cases (JSON), one per sheet.
 
-    python tools/export_expected.py "../PROP_Calculator(Square) .xlsx" tests/expected_sst.json
+    python tools/export_expected.py "PROP_Calculator(Square).xlsx" tests/expected_sst.json
 
 Run it again whenever the Excel formulas change, then run the tests.
 """
 import json
 import sys
 import warnings
+from pathlib import Path
 
 import openpyxl
 
-warnings.filterwarnings("ignore")  # openpyxl warns about the embedded WMF picture
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "engine"))
+from prop_sst import SHEETS, SHEET_CELLS, RESULT_CELLS, LINK_KEYS  # noqa: E402
 
-INPUT_CELLS = {
-    "top_of_stub_height": "C18", "conc_to_gl": "C25", "stub_below_gl": "C40",
-    "leg_width": "B32", "leg_size_text_2": "B31", "leg_size_text_3": "B30",
-    "hole_text": "Y30", "slotted_hole_text": "N33", "plate_dim_1": "W31",
-    "plate_dim_2": "W32", "hole_gap": "T35", "angle_size_text": "S37",
-    "slope_vertical": "AD32", "slope_horizontal": "AE37",
-    "base_width_conc_lvl": "F91",
-}
-RESULT_CELLS = {
-    "slope_face_length": "AF32", "slope_develop_length": "AG31",
-    "slope_horizontal_2": "AH34", "gauge_total": "N88", "gauge_half": "N89",
-    "conc_to_bottom_of_stub": "I87", "bottom_vertical_diff": "I88",
-    "tan": "I90", "angle_deg": "J90", "two_tan": "I91", "face": "I92",
-    "face_x2200": "J92", "develop": "I93", "develop_x2200": "J93",
-    "second_slope_tan": "I95", "second_slope_deg": "J95",
-    "second_slope_cos": "I97", "l1_height": "F93", "l3_height": "F94",
-}
-LABEL_CELLS = ("AD40 L60 P60 R60 AA60 AC60 AE60 AG60 AI60 L65 N71 N75 N76 N77 N78 P75 P76 P77 P78".split()
-               + [f"{c}80" for c in "N O P Q R S T U V W X Y Z AA AB AC AD AE AF AG".split()])
-ROW_COLS = {"l1": "E", "l1_diag": "F", "l2": "G", "l2_diag": "H", "l3": "I", "l3_diag": "J"}
+warnings.filterwarnings("ignore")  # openpyxl warns about embedded pictures
+
+NUMERIC_INPUTS = ["top_of_stub_height", "conc_to_gl", "stub_below_gl", "leg_width", "plate_dim_1",
+                  "plate_dim_2", "hole_gap", "slope_vertical", "slope_horizontal", "base_width_conc_lvl",
+                  "rc_conc_to_gl", "rc_height"]
+TEXT_INPUTS = ["leg_size_text_2", "leg_size_text_3", "hole_text", "slotted_hole_text", "angle_size_text"]
+LABEL_KEYS = ["tower_slope_label", "rev_date", "rev_no", "rev_desc", "rev_designed", "rev_checked", "rev_drawn",
+              "rev_checked_2", "rev_approved", "client", "project", "dsgn_name", "drwn_name", "chkd_name",
+              "appd_name", "dsgn_date", "drwn_date", "chkd_date", "appd_date"]
 
 
-SHEETS = {"SST-BODY": "PROP TYPE SST-BODY", "SST-LEG": "PROP TYPE SST-LEG"}
+def text(v):
+    return "" if v is None else str(v)
 
 
 def export(xlsx_path: str, sheet: str = "SST-BODY") -> dict:
-    ws = openpyxl.load_workbook(xlsx_path, data_only=True)[SHEETS[sheet]]
-    case = {
+    ws = openpyxl.load_workbook(xlsx_path, data_only=True)[SHEETS[sheet]["title"]]
+    cells = SHEET_CELLS[sheet]
+    inputs = {k: ws[cells[k]].value for k in NUMERIC_INPUTS + TEXT_INPUTS if k in cells}
+    return {
         "sheet": sheet,
-        "inputs": {k: ws[c].value for k, c in INPUT_CELLS.items()},
-        "results": {k: ws[c].value for k, c in RESULT_CELLS.items()},
+        "inputs": inputs,
+        "results": {k: ws[c].value for k, c in RESULT_CELLS[sheet].items()},
         "rows": [
-            {"label": ws[f"D{r}"].value, **{k: ws[f"{col}{r}"].value for k, col in ROW_COLS.items()}}
+            {"label": ws[f"D{r}"].value, **{k: ws[f"{col}{r}"].value for col, k in cells["table"]}}
             for r in range(74, 83)
         ],
-        # text Excel shows in the title block (numbers as Excel prints them, e.g. 0 -> "0")
-        "labels": {c: ("" if ws[c].value is None else str(ws[c].value)) for c in LABEL_CELLS},
+        # text Excel shows in the title block (numbers as Excel prints them, e.g. 0 -> "0");
+        # link fields are compared with what the formula shows
+        "labels": {**{k: text(ws[cells[k]].value) for k in LABEL_KEYS},
+                   "doc_no": [text(ws[c].value) for c in cells["doc_no"]]},
     }
-    return case
 
 
 if __name__ == "__main__":
@@ -63,5 +58,5 @@ if __name__ == "__main__":
         c = export(src, sh)
         c["name"] = f"{sh}: Excel as saved"
         cases.append(c)
-    json.dump({"source": src, "cases": cases}, open(out, "w", encoding="utf-8"), indent=2, ensure_ascii=False)
+    json.dump({"source": Path(src).name, "cases": cases}, open(out, "w", encoding="utf-8"), indent=2, ensure_ascii=False)
     print("written", out)

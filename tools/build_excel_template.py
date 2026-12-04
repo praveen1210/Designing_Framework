@@ -1,9 +1,9 @@
 """
 Embed the Excel workbook into web/excel_template.js for the "Export Excel" button.
 
-Run again whenever "PROP_Calculator(Square) .xlsx" changes (new formulas, layout, logos):
+Run again whenever "PROP_Calculator(Square).xlsx" changes (new formulas, layout, logos):
 
-    python tools/build_excel_template.py "../PROP_Calculator(Square) .xlsx"
+    python tools/build_excel_template.py "PROP_Calculator(Square).xlsx"
 
 The page fills a copy of this workbook with the values from the page; the
 original file is never changed.
@@ -13,7 +13,7 @@ import sys
 import zipfile
 from pathlib import Path
 
-src = Path(sys.argv[1] if len(sys.argv) > 1 else Path(__file__).resolve().parents[2] / "PROP_Calculator(Square) .xlsx")
+src = Path(sys.argv[1] if len(sys.argv) > 1 else Path(__file__).resolve().parents[1] / "PROP_Calculator(Square).xlsx")
 out = Path(__file__).resolve().parents[1] / "web" / "excel_template.js"
 
 with zipfile.ZipFile(src) as z:  # fails early if the file is not a real .xlsx

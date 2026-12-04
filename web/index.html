@@ -2,145 +2,222 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>Design Framework – PROP TYPE SST</title>
+<title>PROP TYPE SST FOR RECTANGULAR TOWER</title>
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&family=Barlow+Condensed:wght@500;600&display=swap" rel="stylesheet">
 <style>
-  :root { --bg:#f4f5f7; --panel:#fff; --ink:#1d2330; --muted:#677084; --line:#dde1e8; --accent:#1f5fbf; --err:#c62828; --head:52px; --aside:340px; }
-  * { box-sizing: border-box; }
-  html, body { height:100%; }
-  body { margin:0; font:14px/1.4 "Segoe UI", Roboto, Arial, sans-serif; color:var(--ink); background:var(--bg); overflow:hidden; }
-
-  /* ---------- header ---------- */
-  header { height:var(--head); display:flex; align-items:center; gap:10px; padding:0 14px; background:#1d2330; color:#fff; }
-  header h1 { font-size:15px; margin:0 6px 0 0; font-weight:600; white-space:nowrap; }
-  header .sp { flex:1; }
-  button { font:inherit; border:1px solid #3c4659; background:#2b3446; color:#fff; padding:6px 11px; border-radius:6px; cursor:pointer; white-space:nowrap; }
-  button:hover { background:#3a4560; }
-  button.primary { background:var(--accent); border-color:var(--accent); }
-  .tabs { display:flex; background:#11161f; border-radius:8px; padding:3px; gap:3px; }
-  .tabs button { border:0; background:transparent; color:#aab3c5; padding:5px 14px; }
-  .tabs button.on { background:#fff; color:#1d2330; font-weight:600; }
-
-  /* ---------- layout: inputs fixed, content scrolls ---------- */
-  aside { position:fixed; top:var(--head); left:0; bottom:0; width:var(--aside); background:var(--panel); border-right:1px solid var(--line); padding:12px 14px 20px; overflow-y:auto; z-index:5; }
-  #content { position:fixed; top:var(--head); left:var(--aside); right:0; bottom:0; overflow-y:auto; padding:14px; display:flex; flex-direction:column; gap:14px; }
-
-  fieldset { border:0; border-top:1px solid var(--line); margin:10px 0 0; padding:10px 0 0; }
-  fieldset:first-of-type { border-top:0; margin-top:0; padding-top:0; }
-  legend { font-weight:600; font-size:12px; text-transform:uppercase; letter-spacing:.04em; color:var(--muted); padding:0; }
-  label { display:grid; grid-template-columns: 1fr 128px; align-items:center; gap:8px; margin:7px 0; font-size:13px; }
-  label small { display:block; color:var(--muted); font-size:11px; }
-  input, textarea { font:inherit; width:100%; padding:5px 7px; border:1px solid #c9ced8; border-radius:5px; background:#fffde0; }
-  textarea { resize:vertical; min-height:44px; }
-  input.bad { border-color:var(--err); background:#ffecec; }
-  .cell { font:11px Consolas, monospace; color:#8a6d00; background:#fff7c2; padding:0 4px; border-radius:3px; }
-  .hint { color:var(--muted); font-size:12px; }
-  .sheetname { font-weight:600; font-size:13px; margin:0 0 6px; }
-
-  .card { background:var(--panel); border:1px solid var(--line); border-radius:10px; }
-  .card > .bar { display:flex; align-items:center; gap:8px; padding:8px 10px; border-bottom:1px solid var(--line); flex-wrap:wrap; }
-  .card > .bar h2 { font-size:14px; margin:0; flex:1; white-space:nowrap; }
-  .card > .body { padding:12px; }
-  .bar button.tool { background:#fff; color:var(--ink); border:1px solid #c9ced8; padding:3px 9px; min-width:30px; }
-  .bar button.tool:hover { background:#eef1f6; }
-  .bar .sep { width:1px; height:22px; background:var(--line); margin:0 2px; }
-  .bar label.chk { display:flex; gap:5px; margin:0; font-size:12px; color:var(--muted); grid-template-columns:none; }
-  .bar label.chk input { width:auto; }
-  #zoomPct { min-width:48px; text-align:center; font-size:12px; color:var(--muted); font-variant-numeric:tabular-nums; }
-  #err { color:var(--err); font-weight:600; font-size:13px; }
-
-  /* ---------- diagram viewport ---------- */
-  #diagram .viewport { overflow:auto; background:#e3e6eb; height:calc(100vh - var(--head) - 120px); min-height:320px; cursor:grab; border-radius:0 0 10px 10px; }
-  #diagram .viewport.panning { cursor:grabbing; user-select:none; }
-  #diagram .stage { padding:12px; width:max-content; min-width:100%; }
-  #sheet { display:block; background:#fff; box-shadow:0 1px 5px rgba(0,0,0,.2); margin:0 auto; }
-  /* minimized: only the title bar stays */
-  #diagram.min .viewport { display:none; }
-  #diagram.min > .bar { border-bottom:0; }
-  /* maximized: fills the area right of the input panel */
-  #diagram.max { position:fixed; top:var(--head); left:var(--aside); right:0; bottom:0; z-index:20; border-radius:0; display:flex; flex-direction:column; }
-  #diagram.max .viewport { flex:1; height:auto; border-radius:0; }
-  #diagram.max.full { left:0; }
-  body.full aside { display:none; }
-
-  table { border-collapse:collapse; width:100%; font-size:13px; }
-  th, td { border:1px solid var(--line); padding:5px 8px; text-align:right; }
-  th { background:#e6f0dd; text-align:center; font-weight:600; }
-  td:first-child { text-align:left; font-weight:600; }
-  .grid2 { display:grid; grid-template-columns: repeat(auto-fill, minmax(240px,1fr)); gap:4px 18px; font-size:13px; }
-  .grid2 div { display:flex; justify-content:space-between; border-bottom:1px dotted var(--line); padding:3px 0; }
-  .grid2 b { font-variant-numeric: tabular-nums; }
-
-  @media (max-width: 900px) {
-    :root { --aside: 0px; }
-    body { overflow:auto; }
-    aside, #content { position:static; width:auto; }
+  /* Drafting-sheet look: ruled title-block panels, ink navy + cobalt rules,
+     marker yellow = "you can edit this" (as in the Excel). */
+  :root {
+    --paper:#ffffff; --ink:#18233a; --pencil:#5b6475; --cobalt:#2350a0; --cobalt-dark:#1a3d7c;
+    --rule:#c9d2e0; --rule-soft:#e4e9f1; --marker:#ffe45c; --marker-soft:#fffbe0; --table:#f3f5f9; --err:#b42318;
+    --display:"Barlow Condensed", "Arial Narrow", "Segoe UI", sans-serif;
+    --body:"Barlow", "Segoe UI", Roboto, Arial, sans-serif;
   }
-  @page { size: A3 landscape; margin: 0; }
+  * { box-sizing:border-box; }
+  html, body { margin:0; background:var(--paper); color:var(--ink); font:15px/1.45 var(--body); }
+  button, select, input, textarea { font:inherit; color:inherit; }
+  :focus-visible { outline:2px solid var(--cobalt); outline-offset:2px; }
+  svg.i { width:16px; height:16px; flex:none; stroke:currentColor; fill:none; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round; }
+
+  /* ---------- header: title + ruled toolbar strip ---------- */
+  header { position:sticky; top:0; z-index:30; background:var(--paper); }
+  .title { text-align:center; padding:18px 16px 12px; border-top:4px solid var(--cobalt); }
+  .title h1 { margin:0; font:600 30px/1.1 var(--display); letter-spacing:.04em; }
+  .title .sheet { margin-top:4px; color:var(--pencil); font-size:14px; }
+  .title .sheet b { color:var(--ink); font-weight:600; }
+  .toolbar { display:flex; justify-content:center; align-items:stretch; flex-wrap:wrap; border-top:1px solid var(--rule); border-bottom:2px solid var(--ink); }
+  .toolbar > * { border-left:1px solid var(--rule); }
+  .toolbar > *:last-child { border-right:1px solid var(--rule); }
+  .type-cell { display:flex; align-items:center; gap:10px; padding:8px 14px; }
+  .type-cell label { font:600 15px var(--display); letter-spacing:.03em; color:var(--pencil); }
+  select.type { appearance:none; -webkit-appearance:none; font:600 17px var(--display); letter-spacing:.03em; padding:6px 34px 6px 12px; border:1.5px solid var(--ink); border-radius:4px; cursor:pointer;
+    background:#fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8'%3E%3Cpath d='M1 1l5 5 5-5' fill='none' stroke='%2318233a' stroke-width='2'/%3E%3C/svg%3E") no-repeat right 12px center; }
+  .tb { display:flex; align-items:center; gap:8px; padding:0 16px; min-height:52px; border:0; border-left:1px solid var(--rule); background:var(--paper); cursor:pointer; font-weight:500; white-space:nowrap; }
+  .tb:hover { background:var(--table); }
+  .tb.primary { background:var(--cobalt); color:#fff; border-left-color:var(--cobalt); }
+  .tb.primary:hover { background:var(--cobalt-dark); }
+  .tb:disabled { opacity:.6; cursor:wait; }
+  #err { text-align:center; color:var(--err); font-weight:600; }
+  #err:not(:empty) { padding:8px 16px; background:#fef3f2; border-bottom:1px solid #fecdca; }
+
+  /* ---------- value panels, built like a drawing title block ---------- */
+  main { max-width:1220px; margin:0 auto; padding:26px 20px 48px; }
+  .intro { text-align:center; color:var(--pencil); margin:0 0 20px; }
+  .intro .mark { display:inline-block; width:22px; height:10px; background:var(--marker); border:1px solid #d9bf2b; vertical-align:-1px; margin:0 4px; }
+  .groups { display:grid; grid-template-columns:repeat(3, minmax(0,1fr)); gap:18px; align-items:stretch; }
+  .panel { border:1.5px solid var(--ink); background:var(--paper); }
+  .panel.wide { grid-column:span 3; }
+  .panel h3 { margin:0; padding:7px 12px 6px; font:600 18px var(--display); letter-spacing:.03em; border-bottom:1.5px solid var(--ink); display:flex; align-items:center; gap:8px; }
+  .panel h3 svg { color:var(--cobalt); }
+  .rows { display:grid; grid-template-columns:1fr; }
+  .wide .rows { grid-template-columns:repeat(3, minmax(0,1fr)); }
+  .row { display:grid; grid-template-columns:minmax(0,1fr) 150px; border-bottom:1px solid var(--rule-soft); min-height:44px; }
+  .wide .row { border-right:1px solid var(--rule-soft); }
+  .row:last-child { border-bottom:0; }
+  .row > .lbl { display:flex; align-items:center; padding:6px 12px; font-size:14px; color:var(--ink); }
+  .row > .val { position:relative; border-left:1px solid var(--rule-soft); display:flex; align-items:center; }
+  .row.full { grid-template-columns:1fr; }
+  .row.full > .lbl { padding-bottom:0; color:var(--pencil); font-size:13px; }
+  .row.full > .val { border-left:0; padding:4px 10px 10px; }
+  .row.span3 { grid-column:span 3; }
+  /* the editable value: marker-yellow strip on the left, like the yellow cells in the Excel */
+  .val input, .val textarea, .val select { width:100%; border:0; background:var(--marker-soft); padding:9px 10px 9px 13px; box-shadow:inset 4px 0 0 var(--marker); border-radius:0; font-size:15px; }
+  .row.full .val input, .row.full .val textarea { border:1px solid var(--rule); }
+  .val textarea { resize:vertical; min-height:42px; line-height:1.35; }
+  .val input:hover, .val textarea:hover { background:#fff7c7; }
+  .val input:focus, .val textarea:focus { outline:none; background:#fff; box-shadow:inset 4px 0 0 var(--cobalt), 0 0 0 2px var(--cobalt); }
+  .val input.bad { background:#fef3f2; box-shadow:inset 4px 0 0 var(--err), 0 0 0 1.5px var(--err); }
+  .val input::placeholder { color:#8f97a6; font-style:italic; }
+  .val .unit { position:absolute; right:10px; top:50%; transform:translateY(-50%); color:var(--pencil); font-size:13px; pointer-events:none; }
+  .val input.has-unit { padding-right:36px; }
+  .doc { font-family:"Barlow Condensed", var(--body); letter-spacing:.35em; font-size:17px !important; }
+  .note { margin:0; padding:8px 12px; font-size:13px; color:var(--pencil); border-top:1px solid var(--rule-soft); }
+  .note i { font-style:italic; color:#8f97a6; }
+
+  .logo-row { display:flex; gap:6px; width:100%; }
+  .logo-row select { flex:1; appearance:auto; }
+  .btn-s { display:inline-flex; align-items:center; gap:6px; padding:6px 10px; border:1px solid var(--ink); background:#fff; border-radius:4px; cursor:pointer; font-size:14px; white-space:nowrap; }
+  .btn-s:hover { background:var(--table); }
+  .logo-preview { margin-top:8px; height:58px; display:flex; align-items:center; justify-content:center; border:1px dashed var(--rule); background:repeating-linear-gradient(45deg,#fff 0 8px,#fafbfd 8px 16px); }
+  .logo-preview img { max-height:48px; max-width:90%; }
+  .logo-preview .none { color:var(--pencil); font-size:13px; }
+
+  /* ---------- drawing on a drafting table ---------- */
+  .drawing { margin-top:26px; border:1.5px solid var(--ink); background:var(--paper); }
+  .drawing .bar { display:flex; align-items:center; gap:10px; padding:8px 12px; border-bottom:1.5px solid var(--ink); flex-wrap:wrap; }
+  .drawing .bar h2 { margin:0; font:600 19px var(--display); letter-spacing:.03em; flex:1; white-space:nowrap; }
+  .switch { display:inline-flex; align-items:center; gap:8px; cursor:pointer; font-weight:500; user-select:none; }
+  .switch input { position:absolute; opacity:0; width:1px; height:1px; }
+  .switch .track { width:36px; height:20px; border-radius:10px; background:#cfd6e2; position:relative; transition:background .15s; }
+  .switch .track::after { content:""; position:absolute; top:2px; left:2px; width:16px; height:16px; border-radius:50%; background:#fff; box-shadow:0 1px 2px rgba(24,35,58,.35); transition:left .15s; }
+  .switch input:checked + .track { background:var(--cobalt); }
+  .switch input:checked + .track::after { left:18px; }
+  .switch input:focus-visible + .track { outline:2px solid var(--cobalt); outline-offset:2px; }
+  .switch .swatch { width:12px; height:12px; background:var(--marker); border:1px solid #d9bf2b; }
+  .tools { display:flex; align-items:stretch; border:1px solid var(--ink); border-radius:4px; overflow:hidden; }
+  .tool { border:0; border-left:1px solid var(--rule); background:#fff; padding:5px 10px; cursor:pointer; min-width:34px; display:inline-flex; align-items:center; justify-content:center; }
+  .tool:first-child { border-left:0; }
+  .tool:hover { background:var(--table); }
+  #zoomPct { min-width:56px; display:flex; align-items:center; justify-content:center; font-size:13px; color:var(--pencil); border-left:1px solid var(--rule); font-variant-numeric:tabular-nums; }
+  .viewport { overflow:auto; height:74vh; min-height:360px; cursor:grab;
+    background-color:var(--table);
+    background-image:linear-gradient(var(--rule-soft) 1px, transparent 1px), linear-gradient(90deg, var(--rule-soft) 1px, transparent 1px);
+    background-size:24px 24px; }
+  .viewport.panning { cursor:grabbing; user-select:none; }
+  .stage { padding:18px; width:max-content; min-width:100%; }
+  #sheet { display:block; background:#fff; margin:0 auto; box-shadow:0 0 0 1px var(--rule), 0 8px 24px -12px rgba(24,35,58,.45); }
+  .drawing.min .viewport { display:none; }
+  .drawing.min .bar { border-bottom:0; }
+  .close-preview { display:none; }
+  .drawing.max { position:fixed; inset:0; z-index:50; margin:0; border:0; display:flex; flex-direction:column; }
+  .drawing.max .viewport { flex:1; height:auto; }
+  .drawing.max .close-preview { display:inline-flex; }
+  body.previewing { overflow:hidden; }
+
+  @media (max-width:1050px) {
+    .groups { grid-template-columns:1fr 1fr; } .panel.wide { grid-column:span 2; }
+    .wide .rows { grid-template-columns:1fr 1fr; } .row.span3 { grid-column:span 2; }
+  }
+  @media (max-width:700px) {
+    header { position:static; }
+    .title h1 { font-size:23px; }
+    .groups { grid-template-columns:1fr; } .panel.wide { grid-column:span 1; }
+    .wide .rows { grid-template-columns:1fr; } .row.span3 { grid-column:span 1; }
+    .tb { padding:0 12px; }
+  }
+  @media (prefers-reduced-motion:reduce) { * { transition:none !important; } }
+  @page { size:A3 landscape; margin:0; }
   @media print {
-    body { overflow:visible; background:#fff; }
-    header, aside, .bar, .no-print { display:none !important; }
-    #content, #diagram, #diagram.max { position:static; padding:0; border:0; display:block; overflow:visible; }
-    #diagram .viewport { display:block !important; height:auto; overflow:visible; background:#fff; }
-    #diagram .stage { padding:0; }
+    header, .intro, .groups, .bar, #err { display:none !important; }
+    main { max-width:none; padding:0; margin:0; }
+    .drawing, .drawing.max { position:static; border:0; margin:0; display:block; }
+    .viewport { display:block !important; height:auto; overflow:visible; background:#fff; }
+    .stage { padding:0; }
     #sheet { width:420mm !important; height:297mm !important; box-shadow:none; }
   }
 </style>
 </head>
 <body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-eye" viewBox="0 0 24 24"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></symbol>
+  <symbol id="i-reset" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v5h5"/></symbol>
+  <symbol id="i-save" viewBox="0 0 24 24"><path d="M5 3h11l3 3v15H5z"/><path d="M8 3v6h8V3"/><path d="M8 21v-7h8v7"/></symbol>
+  <symbol id="i-open" viewBox="0 0 24 24"><path d="M3 7h6l2 2h10v10H3z"/></symbol>
+  <symbol id="i-pdf" viewBox="0 0 24 24"><path d="M6 2h9l5 5v15H6z"/><path d="M14 2v6h6"/><path d="M9 14h6M9 18h4"/></symbol>
+  <symbol id="i-xls" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="1"/><path d="M3 10h18M3 15h18M9 4v16M15 4v16"/></symbol>
+  <symbol id="i-ruler" viewBox="0 0 24 24"><path d="M3 17L17 3l4 4L7 21z"/><path d="M7 13l2 2M10 10l2 2M13 7l2 2"/></symbol>
+  <symbol id="i-slope" viewBox="0 0 24 24"><path d="M4 20L20 4v16z"/></symbol>
+  <symbol id="i-angle" viewBox="0 0 24 24"><path d="M5 3v16h16"/><path d="M9 3v12h12"/></symbol>
+  <symbol id="i-hole" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18"/><circle cx="12" cy="12" r="3.5"/></symbol>
+  <symbol id="i-client" viewBox="0 0 24 24"><path d="M4 21V8l8-5 8 5v13"/><path d="M9 21v-6h6v6"/></symbol>
+  <symbol id="i-rev" viewBox="0 0 24 24"><path d="M12 7v5l3 2"/><circle cx="12" cy="12" r="9"/></symbol>
+  <symbol id="i-block" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14"/><path d="M3 10h18M10 10v9M16 10v9"/></symbol>
+  <symbol id="i-min" viewBox="0 0 24 24"><path d="M5 19h14"/></symbol>
+  <symbol id="i-max" viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></symbol>
+  <symbol id="i-close" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+  <symbol id="i-minus" viewBox="0 0 24 24"><path d="M5 12h14"/></symbol>
+  <symbol id="i-upload" viewBox="0 0 24 24"><path d="M12 16V4M7 9l5-5 5 5"/><path d="M4 16v4h16v-4"/></symbol>
+  <symbol id="i-trash" viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></symbol>
+</svg>
 <header>
-  <h1>Design Framework</h1>
-  <div class="tabs" id="tabs"></div>
-  <span class="sp"></span>
-  <button id="btnReset" title="Back to the values saved in the Excel for this sheet">Reset</button>
-  <button id="btnSave" title="Save these inputs to a .json file">Save inputs</button>
-  <button id="btnLoad" title="Load inputs from a .json file">Load inputs</button>
-  <input type="file" id="fileLoad" accept=".json" hidden>
-  <button id="btnPng">Export PNG</button>
-  <button id="btnPdf" class="primary" title="Opens print: choose Save as PDF, A3 landscape, margins None">Export PDF</button>
-  <button id="btnXlsx" title="Your PROP_Calculator workbook filled with these values (both sheets); Excel recalculates on open">Export Excel</button>
+  <div class="title">
+    <h1>PROP TYPE SST FOR RECTANGULAR TOWER</h1>
+    <div class="sheet" id="subTitle"></div>
+  </div>
+  <nav class="toolbar" aria-label="Actions">
+    <div class="type-cell">
+      <label for="propType">Prop type</label>
+      <select id="propType" class="type"></select>
+    </div>
+    <button class="tb" id="btnPreview" title="Show the drawing full screen"><svg class="i"><use href="#i-eye"/></svg>Preview</button>
+    <button class="tb" id="btnSave" title="Save these values to a .json file"><svg class="i"><use href="#i-save"/></svg>Save inputs</button>
+    <button class="tb" id="btnLoad" title="Load values from a .json file"><svg class="i"><use href="#i-open"/></svg>Load inputs</button>
+    <button class="tb" id="btnReset" title="Back to the values saved in the Excel for this prop type"><svg class="i"><use href="#i-reset"/></svg>Reset</button>
+    <button class="tb" id="btnXlsx" title="Your PROP_Calculator workbook filled with these values (all prop types); Excel recalculates on open"><svg class="i"><use href="#i-xls"/></svg>Export Excel</button>
+    <button class="tb primary" id="btnPdf" title="Opens print: choose Save as PDF, A3 landscape, margins None"><svg class="i"><use href="#i-pdf"/></svg>Export PDF</button>
+    <input type="file" id="fileLoad" accept=".json" hidden>
+  </nav>
+  <div id="err" role="alert"></div>
 </header>
 
-<aside id="inputs"></aside>
+<main>
+  <p class="intro">Fields with a <span class="mark"></span> edge are editable. The drawing below updates as you type.</p>
+  <div class="groups" id="groups"></div>
 
-<section id="content">
-  <div class="card" id="diagram">
+  <section class="drawing" id="drawing">
     <div class="bar">
-      <h2 id="diagramTitle">Drawing</h2>
-      <span id="err"></span>
-      <label class="chk"><input type="checkbox" id="chkHighlight" checked> Input markers</label>
-      <label class="chk" title="Leave unticked for clean PNG/PDF"><input type="checkbox" id="chkHighlightExport"> in export</label>
-      <span class="sep"></span>
-      <button class="tool" id="zoomOut" title="Zoom out (Ctrl + wheel)">−</button>
-      <span id="zoomPct">Fit</span>
-      <button class="tool" id="zoomIn" title="Zoom in (Ctrl + wheel)">+</button>
-      <button class="tool" id="zoomFit" title="Fit to window">Fit</button>
-      <button class="tool" id="zoom100" title="Actual size (A3 at 200 dpi)">1:1</button>
-      <span class="sep"></span>
-      <button class="tool" id="btnMin" title="Minimize the drawing">▁</button>
-      <button class="tool" id="btnMax" title="Maximize the drawing (Esc to restore)">▢</button>
-      <button class="tool" id="btnFull" title="Full window, hides the input panel (Esc to restore)">⛶</button>
+      <h2 id="drawingTitle">Drawing</h2>
+      <label class="switch" title="Highlight the editable values on the drawing (never printed)">
+        <input type="checkbox" id="chkHighlight" checked><span class="track"></span><span class="swatch"></span>Input Markers
+      </label>
+      <div class="tools" role="group" aria-label="Zoom">
+        <button class="tool" id="zoomOut" title="Zoom out (Ctrl + wheel)" aria-label="Zoom out"><svg class="i"><use href="#i-minus"/></svg></button>
+        <span id="zoomPct">Fit</span>
+        <button class="tool" id="zoomIn" title="Zoom in (Ctrl + wheel)" aria-label="Zoom in"><svg class="i"><use href="#i-plus"/></svg></button>
+        <button class="tool" id="zoomFit" title="Fit to window">Fit</button>
+        <button class="tool" id="zoom100" title="Actual size (A3 at 200 dpi)">1:1</button>
+      </div>
+      <div class="tools" role="group" aria-label="Window">
+        <button class="tool" id="btnMin" title="Minimize the drawing" aria-label="Minimize"><svg class="i"><use href="#i-min"/></svg></button>
+        <button class="tool" id="btnMax" title="Maximize the drawing (Esc to restore)" aria-label="Maximize"><svg class="i"><use href="#i-max"/></svg></button>
+      </div>
+      <button class="btn-s close-preview" id="btnClosePreview" title="Close (Esc)"><svg class="i"><use href="#i-close"/></svg>Close</button>
     </div>
     <div class="viewport" id="viewport">
-      <div class="stage" id="stage"><svg id="sheet" xmlns="http://www.w3.org/2000/svg"></svg></div>
+      <div class="stage"><svg id="sheet" xmlns="http://www.w3.org/2000/svg"></svg></div>
     </div>
-  </div>
-
-  <div class="card no-print">
-    <div class="bar"><h2>Body extension table</h2>
-      <button class="tool" id="btnCsv">CSV</button><button class="tool" id="btnCopy">Copy table</button></div>
-    <div class="body"><table id="tbl"></table></div>
-  </div>
-
-  <div class="card no-print">
-    <div class="bar"><h2>Calculation summary</h2></div>
-    <div class="body"><div class="grid2" id="summary"></div></div>
-  </div>
-</section>
+  </section>
+</main>
 
 <script src="prop_engine.js"></script>
 <script src="sst_body_template.js"></script>
 <script src="sst_leg_template.js"></script>
+<script src="sst_rc_template.js"></script>
+<script src="logos.js"></script>
 <script src="excel_template.js"></script>
 <script src="excel_export.js"></script>
 <script>
@@ -149,163 +226,223 @@
   const E = window.PropEngine;
   const SVGNS = "http://www.w3.org/2000/svg";
   const SHEET_KEYS = Object.keys(E.SHEETS);
-  const storeKey = s => "designFramework." + s + ".inputs";
   const store = {
     get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } },
-    set(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
+    set(k, v) { try { localStorage.setItem(k, v); return true; } catch (e) { return false; } }
   };
+  const storeKey = s => "designFramework." + s + ".inputs";
+  const esc = s => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 
-  // ---------- input definitions (yellow cells, same on both sheets) ----------
-  const INPUT_GROUPS = [
-    ["Stub & levels", [
-      ["top_of_stub_height", "Top of stub height (L1)", "C18", "num"],
-      ["conc_to_gl", "Conc. level to G.L.", "C25", "num"],
-      ["stub_below_gl", "Stub below G.L.", "C40", "num"],
-      ["base_width_conc_lvl", "+0M body extn at conc. level", "F91", "num"],
-    ]],
-    ["Tower slope", [
-      ["slope_vertical", "Slope vertical", "AD32", "num"],
-      ["slope_horizontal", "Slope horizontal", "AE37", "num"],
-      ["tower_slope_label", "Label", "AD40", "text"],
-    ]],
-    ["Leg / angle", [
-      ["leg_width", "Leg size (width)", "B32", "num"],
-      ["leg_size_text_2", "Leg size text 2", "B31", "text"],
-      ["leg_size_text_3", "Leg size text 3", "B30", "text"],
-      ["angle_size_text", "Angle size", "S37", "text"],
-      ["balloon_mark", "Balloon no. (circle)", "new", "text"],
-    ]],
-    ["Hole details", [
-      ["hole_gap", "Hole gap", "T35", "num"],
-      ["plate_dim_1", "Plate dim 1", "W31", "num"],
-      ["plate_dim_2", "Plate dim 2", "W32", "num"],
-      ["hole_text", "Hole text", "Y30", "text"],
-      ["slotted_hole_text", "Slotted hole text", "N33", "area"],
-    ]],
-    ["Revision", [
-      ["rev_date", "Date", "L60", "text"],
-      ["rev_no", "Rev. no.", "P60", "text"],
-      ["rev_desc", "Description", "R60", "area"],
-      ["rev_designed", "Designed", "AA60", "link"],
-      ["rev_checked", "Checked", "AC60", "link"],
-      ["rev_drawn", "Drawn", "AE60", "link"],
-      ["rev_checked_2", "Checked (2)", "AG60", "text"],
-      ["rev_approved", "Approved", "AI60", "link"],
-    ]],
-    ["Title block", [
-      ["client", "Client", "L65", "area"],
-      ["project", "Project", "N71", "area"],
-      ["dsgn_name", "DSGN name", "N75", "text"],
-      ["dsgn_date", "DSGN date", "P75", "text"],
-      ["drwn_name", "DRWN name", "N76", "text"],
-      ["drwn_date", "DRWN date", "P76", "text"],
-      ["chkd_name", "CHKD name", "N77", "text"],
-      ["chkd_date", "CHKD date", "P77", "link"],
-      ["appd_name", "APPD name", "N78", "text"],
-      ["appd_date", "APPD date", "P78", "link"],
-      ["doc_no", "Doc. No. (20 boxes)", "N80:AG80", "doc"],
-    ]],
+  // ---------- value fields ----------
+  // [key, label, kind, options]   kind: num | text | area | link | doc | logo ; options.rc = RC only, .cls = layout class
+  const GROUPS = [
+    { title: "Stub & levels", icon: "ruler", fields: [
+      ["top_of_stub_height", "Top of stub height (L1)", "num"],
+      ["conc_to_gl", "Conc. level to G.L.", "num", { notRc: true }],
+      ["rc_conc_to_gl", "Conc. level to G.L.", "num", { rc: true }],
+      ["rc_height", "RC height", "num", { rc: true }],
+      ["conc_to_gl", "Conc. level total", "link", { rc: true }],
+      ["stub_below_gl", "Stub below G.L.", "num"],
+      ["base_width_conc_lvl", "+0M body extn at conc. level", "num"],
+    ]},
+    { title: "Tower slope", icon: "slope", fields: [
+      ["slope_vertical", "Slope vertical", "num"],
+      ["slope_horizontal", "Slope horizontal", "num"],
+      ["tower_slope_label", "Label", "text"],
+    ]},
+    { title: "Leg / angle", icon: "angle", fields: [
+      ["leg_width", "Leg size (width)", "num"],
+      ["leg_size_text_2", "Leg size text 2", "text"],
+      ["leg_size_text_3", "Leg size text 3", "text"],
+      ["angle_size_text", "Angle size", "text"],
+      ["balloon_mark", "Balloon no. (circle)", "text"],
+    ]},
+    { title: "Hole details", icon: "hole", fields: [
+      ["hole_gap", "Hole gap", "num"],
+      ["plate_dim_1", "Plate dim 1", "num"],
+      ["plate_dim_2", "Plate dim 2", "num"],
+      ["hole_text", "Hole text", "text"],
+      ["slotted_hole_text", "Slotted hole text", "area"],
+    ]},
+    { title: "Client", icon: "client", fields: [
+      ["logo", "Client logo", "logo", { cls: "full" }],
+      ["client", "Client name", "area", { cls: "full" }],
+    ]},
+    { title: "Revision", icon: "rev", fields: [
+      ["rev_date", "Date", "text"],
+      ["rev_no", "Rev. no.", "text"],
+      ["rev_desc", "Description", "text"],
+      ["rev_designed", "Designed", "link"],
+      ["rev_checked", "Checked", "link"],
+      ["rev_drawn", "Drawn", "link"],
+      ["rev_checked_2", "Checked (2)", "text"],
+      ["rev_approved", "Approved", "link"],
+    ]},
+    { title: "Title block", icon: "block", wide: true, fields: [
+      ["project", "Project", "area", { cls: "full span3" }],
+      ["dsgn_name", "DSGN name", "text"], ["drwn_name", "DRWN name", "text"], ["chkd_name", "CHKD name", "text"],
+      ["dsgn_date", "DSGN date", "text"], ["drwn_date", "DRWN date", "text"], ["chkd_date", "CHKD date", "link"],
+      ["appd_name", "APPD name", "text"], ["appd_date", "APPD date", "link"],
+      ["doc_no", "Doc. No. (20 boxes)", "doc"],
+    ]},
   ];
-  // "link" fields: blank = same as the Excel formula (shown as placeholder)
-  const LINK_CELL = { rev_designed: "AA60", rev_checked: "AC60", rev_drawn: "AE60", rev_approved: "AI60", chkd_date: "P77", appd_date: "P78" };
-  const NUM_KEYS = INPUT_GROUPS.flatMap(g => g[1]).filter(f => f[3] === "num").map(f => f[0]);
+  const NUM_KEYS = ["top_of_stub_height", "conc_to_gl", "rc_conc_to_gl", "rc_height", "stub_below_gl", "base_width_conc_lvl",
+                    "slope_vertical", "slope_horizontal", "leg_width", "hole_gap", "plate_dim_1", "plate_dim_2"];
+  const LINK_PLACEHOLDER = { rev_designed: "rev_designed", rev_checked: "rev_checked", rev_drawn: "rev_drawn",
+                             rev_approved: "rev_approved", chkd_date: "chkd_date", appd_date: "appd_date" };
 
-  // ---------- what goes in each cell of the drawing ----------
-  const fmtGeneral = v => (typeof v === "number" ? String(Math.round(v * 1e6) / 1e6) : String(v ?? ""));
-  const fmtFixed = d => v => Number(v).toFixed(d);
-  const CELL_MAP = {
-    C18: ["top_of_stub_height", fmtGeneral, true], C25: ["conc_to_gl", fmtGeneral, true],
-    C40: ["stub_below_gl", fmtGeneral, true], B32: ["leg_width", fmtGeneral, true],
-    B31: ["leg_size_text_2", fmtGeneral, true], B30: ["leg_size_text_3", fmtGeneral, true],
-    Y30: ["hole_text", fmtGeneral, true], N33: ["slotted_hole_text", fmtGeneral, true],
-    W31: ["plate_dim_1", fmtGeneral, true], W32: ["plate_dim_2", fmtGeneral, true],
-    T35: ["hole_gap", fmtGeneral, true], S37: ["angle_size_text", fmtGeneral, true],
-    AD32: ["slope_vertical", fmtGeneral, true], AE37: ["slope_horizontal", fmtGeneral, true],
-    AH34: ["=slope_horizontal_2", fmtGeneral], S35: ["=gauge_half", fmtGeneral], U35: ["=gauge_half", fmtGeneral],
-    AF32: ["=slope_face_length", fmtFixed(4)], AG31: ["=slope_develop_length", fmtFixed(4)],
-  };
-  ["AD40", "BALLOON", "L60", "P60", "R60", "AA60", "AC60", "AE60", "AG60", "AI60", "L65", "N71",
-   "N75", "N76", "N77", "N78", "P75", "P76", "P77", "P78", ...E.DOC_NO_CELLS.map(c => c + "80")]
-    .forEach(c => { CELL_MAP[c] = ["@" + c, String, true]; });
-  const TABLE_COLS = { E: "l1", F: "l1_diag", G: "l2", H: "l2_diag", I: "l3", J: "l3_diag" };
-  E.BODY_EXTENSIONS.forEach((_, i) => {
-    for (const [col, key] of Object.entries(TABLE_COLS)) CELL_MAP[col + (74 + i)] = ["#" + i + "." + key, fmtFixed(2)];
-  });
+  // ---------- logos (bundled + added in this browser) ----------
+  const CUSTOM_LOGO_KEY = "designFramework.customLogos";
+  let customLogos = [];
+  try { customLogos = JSON.parse(store.get(CUSTOM_LOGO_KEY) || "[]"); } catch (e) { customLogos = []; }
+  const allLogos = () => [...(window.LOGOS || []), ...customLogos];
+  const logoData = name => (allLogos().find(l => l.name === name) || {}).data || null;
+  const isCustom = name => customLogos.some(l => l.name === name);
+  function saveCustomLogos() {
+    if (!store.set(CUSTOM_LOGO_KEY, JSON.stringify(customLogos)))
+      showErr("Logo added for this session, but the browser storage is full — it won't be remembered next time.");
+  }
+  function imageToPng(file, maxSide) {   // read an uploaded image, scale it down, return a PNG data URL
+    return new Promise((resolve, reject) => {
+      const img = new Image();
+      img.onload = () => {
+        const s = Math.min(1, maxSide / Math.max(img.width, img.height));
+        const c = document.createElement("canvas");
+        c.width = Math.max(1, Math.round(img.width * s)); c.height = Math.max(1, Math.round(img.height * s));
+        c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
+        URL.revokeObjectURL(img.src);
+        resolve(c.toDataURL("image/png"));
+      };
+      img.onerror = () => reject(new Error("not an image the browser can read"));
+      img.src = URL.createObjectURL(file);
+    });
+  }
 
-  // ---------- state (one set of inputs per sheet) ----------
+  // ---------- state (one set of values per prop type) ----------
   let sheet = SHEET_KEYS.includes(store.get("designFramework.sheet")) ? store.get("designFramework.sheet") : "SST-BODY";
   const states = {};
-  function freshState(s) { return E.defaultInputs(s); }
   SHEET_KEYS.forEach(s => {
-    states[s] = freshState(s);
+    states[s] = E.defaultInputs(s);
     try { const saved = JSON.parse(store.get(storeKey(s)) || "null"); if (saved) Object.assign(states[s], saved); } catch (e) {}
   });
   const state = () => states[sheet];
   const saveState = () => store.set(storeKey(sheet), JSON.stringify(state()));
   let lastResult = null;
 
-  // ---------- sheet tabs ----------
-  const tabs = document.getElementById("tabs");
-  tabs.innerHTML = SHEET_KEYS.map(s => `<button data-sheet="${s}">${s}</button>`).join("");
-  tabs.onclick = ev => { const s = ev.target.dataset.sheet; if (s && s !== sheet) switchSheet(s); };
+  // ---------- prop type dropdown ----------
+  const typeSel = document.getElementById("propType");
+  typeSel.innerHTML = SHEET_KEYS.map(s => `<option value="${s}">${E.SHEETS[s].label}</option>`).join("");
+  typeSel.onchange = () => switchSheet(typeSel.value);
   function switchSheet(s) {
     sheet = s; store.set("designFramework.sheet", s);
-    tabs.querySelectorAll("button").forEach(b => b.classList.toggle("on", b.dataset.sheet === s));
-    document.getElementById("diagramTitle").textContent = E.SHEETS[s];
-    document.title = "Design Framework – " + E.SHEETS[s];
+    typeSel.value = s;
+    document.getElementById("subTitle").innerHTML = `<b>${E.SHEETS[s].label}</b> from Excel sheet ${E.SHEETS[s].title}`;
+    document.getElementById("drawingTitle").textContent = "GA drawing, " + E.SHEETS[s].label;
     setBackground();
     buildInputs();
     update();
   }
 
-  // ---------- input panel (fixed, scrolls on its own) ----------
-  const aside = document.getElementById("inputs");
+  // ---------- inputs ----------
+  const groupsEl = document.getElementById("groups");
   function buildInputs() {
-    const st = state();
-    let html = `<p class="sheetname">${E.SHEETS[sheet]}</p><p class="hint" style="margin-top:0">Yellow cells of the Excel sheet. The drawing and table update as you type.</p>`;
-    for (const [title, fields] of INPUT_GROUPS) {
-      html += `<fieldset><legend>${title}</legend>`;
-      for (const [key, label, cell, kind] of fields) {
-        const ctl = kind === "area"
-          ? `<textarea data-key="${key}" rows="${key === "project" ? 5 : 2}"></textarea>`
-          : kind === "doc"
-          ? `<input data-key="${key}" maxlength="${E.DOC_NO_CELLS.length}" spellcheck="false" style="font-family:Consolas,monospace;letter-spacing:.5px">`
-          : `<input data-key="${key}" ${kind === "num" ? 'inputmode="decimal"' : ""}>`;
-        html += `<label><span>${label}<small><span class="cell">${cell}</span></small></span>${ctl}</label>`;
+    const st = state(), rc = sheet === "SST-RC";
+    let html = "";
+    for (const g of GROUPS) {
+      const fields = g.fields.filter(([, , , o = {}]) => (o.rc ? rc : true) && (o.notRc ? !rc : true));
+      html += `<section class="panel${g.wide ? " wide" : ""}"><h3><svg class="i"><use href="#i-${g.icon}"/></svg>${g.title}</h3><div class="rows">`;
+      for (const [key, label, kind, o = {}] of fields) {
+        let ctl;
+        if (kind === "area") ctl = `<textarea data-key="${key}" id="f-${key}" rows="${key === "project" ? 4 : 2}"></textarea>`;
+        else if (kind === "doc") ctl = `<input data-key="${key}" id="f-${key}" class="doc" maxlength="20" spellcheck="false">`;
+        else if (kind === "logo") ctl = `<div style="width:100%"><div class="logo-row"><select id="logoSel" data-key="logo" aria-label="Client logo"></select>
+            <button class="btn-s" id="btnAddLogo" type="button" title="Upload a logo image (PNG/JPG)"><svg class="i"><use href="#i-upload"/></svg>Add logo</button>
+            <button class="btn-s" id="btnDelLogo" type="button" title="Remove this added logo from this browser" aria-label="Remove logo"><svg class="i"><use href="#i-trash"/></svg></button></div>
+            <input type="file" id="logoFile" accept="image/png,image/jpeg,image/gif,image/webp" hidden>
+            <div class="logo-preview"><img id="logoImg" alt="Selected client logo"><span class="none" id="logoNone">No logo</span></div></div>`;
+        else {
+          const unit = (kind === "num" || (kind === "link" && key === "conc_to_gl"));
+          ctl = `<input data-key="${key}" id="f-${key}" data-kind="${kind}" ${kind === "num" || unit ? 'inputmode="decimal"' : ""} class="${unit ? "has-unit" : ""}">${unit ? '<span class="unit">mm</span>' : ""}`;
+        }
+        const full = (o.cls || "").includes("full") || kind === "doc";
+        const cls = ["row", full ? "full" : "", (o.cls || "").includes("span3") || kind === "doc" ? "span3" : ""].join(" ");
+        const lab = kind === "logo" ? `<span class="lbl">${label}</span>` : `<label class="lbl" for="f-${key}">${label}</label>`;
+        html += `<div class="${cls}">${lab}<div class="val">${ctl}</div></div>`;
       }
-      html += "</fieldset>";
+      html += `</div>${g.title === "Revision" ? '<p class="note"><i>Grey italic</i> values follow the Excel formula. Type to override, clear to follow again.</p>' : ""}</section>`;
     }
-    html += '<p class="hint">Grey fields follow the Excel formula; type to override, clear to follow again.</p>';
-    aside.innerHTML = html;
-    aside.querySelectorAll("[data-key]").forEach(el => {
+    groupsEl.innerHTML = html;
+    groupsEl.querySelectorAll("[data-key]").forEach(el => {
+      if (el.dataset.key === "logo") return;
       el.value = st[el.dataset.key] ?? "";
       el.addEventListener("input", onInput);
     });
-    // wide text fields use the full panel width
-    aside.querySelectorAll('textarea[data-key="project"], textarea[data-key="client"], textarea[data-key="rev_desc"], input[data-key="doc_no"]').forEach(el => {
-      el.closest("label").style.gridTemplateColumns = "1fr";
-    });
-  }
-  function refreshLinkPlaceholders() {
-    if (!lastResult) return;
-    for (const [key, cell] of Object.entries(LINK_CELL)) {
-      const el = aside.querySelector(`[data-key="${key}"]`);
-      if (el) { el.placeholder = "= " + lastResult.labels[cell] + " (link)"; el.title = "Leave blank to follow the Excel formula"; }
-    }
+    buildLogoControls();
   }
   function onInput(ev) {
-    const el = ev.target, key = el.dataset.key;
-    if (NUM_KEYS.includes(key)) {
-      const v = el.value.trim();
-      const ok = v !== "" && isFinite(Number(v));
+    const el = ev.target, key = el.dataset.key, kind = el.dataset.kind;
+    const v = el.value;
+    if (NUM_KEYS.includes(key) && kind !== "link") {
+      const ok = v.trim() !== "" && isFinite(Number(v));
       el.classList.toggle("bad", !ok);
       if (!ok) { showErr("Check the red field"); return; }
       state()[key] = Number(v);
-    } else state()[key] = el.value;
+    } else if (key === "conc_to_gl") {   // RC: blank = C27 + C29
+      const ok = v.trim() === "" || isFinite(Number(v));
+      el.classList.toggle("bad", !ok);
+      if (!ok) { showErr("Check the red field"); return; }
+      state()[key] = v.trim() === "" ? "" : Number(v);
+    } else state()[key] = v;
     saveState();
     update();
   }
+  function refreshPlaceholders() {
+    if (!lastResult) return;
+    for (const k of Object.keys(LINK_PLACEHOLDER)) {
+      const el = groupsEl.querySelector(`[data-key="${k}"]`);
+      if (el) { el.placeholder = "= " + lastResult.labels[k] + " (link)"; el.title = "Leave blank to follow the Excel formula"; }
+    }
+    const c25 = groupsEl.querySelector('[data-key="conc_to_gl"][data-kind="link"]');
+    if (c25) { c25.placeholder = "= " + lastResult.conc_to_gl + " (auto)"; c25.title = "Leave blank to use conc. level to G.L. + RC height"; }
+  }
   function showErr(msg) { document.getElementById("err").textContent = msg || ""; }
+
+  // logo dropdown + add / remove
+  function buildLogoControls() {
+    const sel = document.getElementById("logoSel"); if (!sel) return;
+    const cur = state().logo;
+    const opts = (window.LOGOS || []).map(l => `<option value="${esc(l.name)}">${esc(l.name)}</option>`).join("") +
+      (customLogos.length ? `<optgroup label="Added in this browser">${customLogos.map(l => `<option value="${esc(l.name)}">${esc(l.name)}</option>`).join("")}</optgroup>` : "") +
+      (!logoData(cur) && cur ? `<option value="${esc(cur)}">${esc(cur)} (not in this browser)</option>` : "") +
+      `<option value="">— No logo —</option>`;
+    sel.innerHTML = opts;
+    sel.value = cur ?? "";
+    sel.onchange = () => { state().logo = sel.value; saveState(); buildLogoControls(); update(); };
+    document.getElementById("btnDelLogo").style.display = isCustom(cur) ? "" : "none";
+    const img = document.getElementById("logoImg");
+    const d = logoData(cur);
+    img.style.display = d ? "" : "none"; if (d) img.src = d;
+    document.getElementById("logoNone").style.display = d ? "none" : "";
+    document.getElementById("btnAddLogo").onclick = () => document.getElementById("logoFile").click();
+    document.getElementById("logoFile").onchange = async ev => {
+      const f = ev.target.files[0]; ev.target.value = ""; if (!f) return;
+      try {
+        const data = await imageToPng(f, 800);
+        let name = (f.name.replace(/\.[^.]+$/, "") || "Logo").toUpperCase(), n = 2;
+        const taken = nm => allLogos().some(l => l.name === nm);
+        while (taken(name)) name = name.replace(/ \(\d+\)$/, "") + ` (${n++})`;
+        customLogos.push({ name, data }); saveCustomLogos();
+        state().logo = name; saveState(); buildLogoControls(); update(); showErr("");
+      } catch (e) { showErr("Could not add logo: " + e.message); }
+    };
+    document.getElementById("btnDelLogo").onclick = () => {
+      const name = state().logo;
+      if (!isCustom(name) || !confirm(`Remove the logo "${name}" from this browser?`)) return;
+      customLogos = customLogos.filter(l => l.name !== name); saveCustomLogos();
+      SHEET_KEYS.forEach(s => { if (states[s].logo === name) { states[s].logo = E.DEFAULT_INPUTS.logo; store.set(storeKey(s), JSON.stringify(states[s])); } });
+      buildLogoControls(); update();
+    };
+  }
 
   // ---------- drawing ----------
   const svg = document.getElementById("sheet");
@@ -314,7 +451,6 @@
   const layer = document.createElementNS(SVGNS, "g");
   svg.appendChild(layer);
   const tpl = () => window.TEMPLATES[sheet];
-
   function setBackground() {
     const T = tpl();
     svg.setAttribute("viewBox", `0 0 ${T.W} ${T.H}`);
@@ -322,24 +458,26 @@
     applyZoom();
   }
 
-  function cellValue(cell, res) {
-    const [src, fmt] = CELL_MAP[cell];
-    let v;
-    if (src.startsWith("=")) v = res[src.slice(1)];
-    else if (src.startsWith("@")) v = res.labels[src.slice(1)];
-    else if (src.startsWith("#")) { const [i, k] = src.slice(1).split("."); v = res.rows[+i][k]; }
-    else v = res.inputs[src];
-    return fmt(v);
+  const fmtGeneral = v => (typeof v === "number" ? String(Math.round(v * 1e6) / 1e6) : String(v ?? ""));
+  const CALC = { gauge_half: "gauge_half", gauge_half_2: "gauge_half", slope_horizontal_2: "slope_horizontal_2",
+                 slope_face_length: "slope_face_length", slope_develop_length: "slope_develop_length" };
+  // value of a named template field -> [text, isInput]
+  function fieldValue(name, res) {
+    let m;
+    if ((m = name.match(/^table\.(\d+)\.(\w+)$/))) return [Number(res.rows[+m[1]][m[2]]).toFixed(2), false];
+    if ((m = name.match(/^doc_no\.(\d+)$/))) return [res.labels.doc_no[+m[1]], true];
+    if (CALC[name]) { const v = res[CALC[name]]; return [/length/.test(name) ? v.toFixed(4) : fmtGeneral(v), false]; }
+    if (name === "conc_to_gl") return [fmtGeneral(res.conc_to_gl), true];
+    if (name in res.labels) return [res.labels[name], true];
+    return [fmtGeneral(res.inputs[name]), true];
   }
   function fontFamily(f) {
     if (/black/i.test(f.font)) return '"Arial Black", Arial, sans-serif';
     if (/narrow/i.test(f.font)) return '"Arial Narrow", "Liberation Sans Narrow", "Roboto Condensed", Arial, sans-serif';
     return 'Calibri, Carlito, "Segoe UI", Arial, sans-serif';
   }
-
-  // word-wrap for cells that wrap in Excel (project text); shrinks the font if it still doesn't fit
   const measureCtx = document.createElement("canvas").getContext("2d");
-  function wrapLines(text, f, family, maxW, maxH) {
+  function wrapLines(text, f, family, maxW, maxH) {   // word-wrap; shrinks the font if it still doesn't fit
     let size = f.size, lines;
     for (let tries = 0; tries < 30; tries++) {
       measureCtx.font = `${f.bold ? "bold " : ""}${size}px ${family}`;
@@ -358,92 +496,84 @@
     }
     return { lines, size };
   }
+  const mk = (tag, attrs) => { const el = document.createElementNS(SVGNS, tag); for (const k in attrs) el.setAttribute(k, attrs[k]); return el; };
 
   function drawFields(res, highlight) {
     layer.textContent = "";
-    for (const [cell, f] of Object.entries(tpl().fields)) {
-      if (!CELL_MAP[cell]) continue;
-      const isInput = !!CELL_MAP[cell][2];
-      // "span": value belongs centred between two dimension ticks, not where Excel's cell puts it
+    for (const [name, f] of Object.entries(tpl().fields)) {
       const [x0, bY0, x1, bY1] = f.box;
+      if (f.image) {   // client logo
+        const d = logoData(res.inputs.logo);
+        if (highlight) layer.appendChild(mk("rect", { x: x0, y: bY0, width: x1 - x0, height: bY1 - bY0, fill: "#ffff00", "fill-opacity": .35 }));
+        if (d) layer.appendChild(mk("image", { href: d, x: x0, y: bY0, width: x1 - x0, height: bY1 - bY0, preserveAspectRatio: "xMidYMid meet" }));
+        continue;
+      }
+      const [text, isInput] = fieldValue(name, res);
+      // "span": value belongs centred between two dimension ticks, not where Excel's cell puts it
       const [y0, y1] = f.span || [bY0, bY1];
       const w = x1 - x0, h = y1 - y0, cx = x0 + w / 2, cy = y0 + h / 2;
-      const text = cellValue(cell, res);
-      // Background already has these cells blanked: nothing is painted over drawing lines,
-      // only a see-through marker on input cells when asked.
-      if (highlight && isInput) {
-        const rect = document.createElementNS(SVGNS, "rect");
-        rect.setAttribute("x", x0); rect.setAttribute("y", y0);
-        rect.setAttribute("width", w); rect.setAttribute("height", h);
-        rect.setAttribute("fill", "#ffff00"); rect.setAttribute("fill-opacity", "0.55");
-        layer.appendChild(rect);
-      }
+      if (highlight && isInput) layer.appendChild(mk("rect", { x: x0, y: y0, width: w, height: h, fill: "#ffff00", "fill-opacity": .55 }));
       const isNumber = /^-?[\d.]+$/.test(text);
       const align = f.span ? "center" : f.align === "general" ? (isNumber ? "right" : "left") : f.align;
-      const t = document.createElementNS(SVGNS, "text");
-      const family = fontFamily(f);
-      const pad = 3;
-      let lines = text.split("\n"), size = f.size;
-      if (f.wrap && f.rot !== 90) ({ lines, size } = wrapLines(text, f, family, w - 2 * pad - 4, h - 2));
-      t.setAttribute("font-family", family);
-      t.setAttribute("font-size", size);
+      const family = fontFamily(f), pad = 3;
+      let lines = String(text).split("\n"), size = f.size;
+      if (f.wrap && f.rot !== 90) ({ lines, size } = wrapLines(String(text), f, family, w - 2 * pad - 4, h - 2));
+      const t = mk("text", { "font-family": family, "font-size": size, "text-anchor": align === "center" ? "middle" : align === "right" ? "end" : "start", fill: "#000" });
       if (f.bold) t.setAttribute("font-weight", "bold");
-      t.setAttribute("text-anchor", align === "center" ? "middle" : align === "right" ? "end" : "start");
-      t.setAttribute("fill", "#000");
-      const lh = size * 1.1;
-      const startDy = -((lines.length - 1) * lh) / 2;
-      // a line wider than its box (long edit) is squeezed to fit instead of running over the grid
+      const lh = size * 1.1, startDy = -((lines.length - 1) * lh) / 2;
       measureCtx.font = `${f.bold ? "bold " : ""}${size}px ${family}`;
       const room = (f.rot === 90 ? h : w) - 2 * pad;
       lines.forEach((line, i) => {
-        const ts = document.createElementNS(SVGNS, "tspan");
-        ts.setAttribute("x", 0);
-        ts.setAttribute("dy", i === 0 ? startDy + size * 0.35 : lh);
+        const ts = mk("tspan", { x: 0, dy: i === 0 ? startDy + size * 0.35 : lh });
         ts.textContent = line;
-        if (isInput && room > 0 && measureCtx.measureText(line).width > room) {
-          ts.setAttribute("textLength", room); ts.setAttribute("lengthAdjust", "spacingAndGlyphs");
-        }
+        if (isInput && room > 0 && measureCtx.measureText(line).width > room) { ts.setAttribute("textLength", room); ts.setAttribute("lengthAdjust", "spacingAndGlyphs"); }
         t.appendChild(ts);
       });
-      if (f.rot === 90) {
-        // Excel 90° = reads bottom-to-top; "right" puts the end at the top of the cell
+      if (f.rot === 90) {   // Excel 90° = reads bottom-to-top; "right" puts the end at the top of the cell
         const along = align === "center" ? 0 : align === "right" ? h / 2 - pad : -(h / 2 - pad);
         t.setAttribute("transform", `translate(${cx} ${cy}) rotate(-90) translate(${along} 0)`);
       } else {
         const x = align === "center" ? cx : align === "right" ? x1 - pad : x0 + pad;
         t.setAttribute("transform", `translate(${x} ${cy})`);
       }
-      t.dataset.cell = cell;
+      t.dataset.field = name;
       layer.appendChild(t);
     }
   }
 
-  // ---------- zoom / pan / maximize / minimize ----------
-  const card = document.getElementById("diagram");
+  function update() {
+    try {
+      lastResult = E.calculate(state(), sheet);
+      showErr("");
+      drawFields(lastResult, document.getElementById("chkHighlight").checked);
+      refreshPlaceholders();
+      if (state().logo && !logoData(state().logo)) showErr(`Logo "${state().logo}" is not in this browser — pick another or add it again.`);
+    } catch (e) { showErr(e.message); }
+  }
+
+  // ---------- zoom / pan / maximize / minimize / preview ----------
+  const card = document.getElementById("drawing");
   const viewport = document.getElementById("viewport");
   let zoom = null; // null = fit
   function fitScale() {
-    const T = tpl(), pad = 24;
-    const w = (viewport.clientWidth - pad) / T.W, h = (viewport.clientHeight - pad) / T.H;
-    return Math.max(0.05, Math.min(w, h));
+    const T = tpl(), pad = 28;
+    return Math.max(0.05, Math.min((viewport.clientWidth - pad) / T.W, (viewport.clientHeight - pad) / T.H));
   }
   function applyZoom() {
     const T = tpl(); if (!T) return;
     const s = zoom == null ? fitScale() : zoom;
-    svg.style.width = Math.round(T.W * s) + "px";
-    svg.style.height = Math.round(T.H * s) + "px";
-    document.getElementById("zoomPct").textContent = zoom == null ? "Fit" : Math.round(s * 100) + "%";
+    svg.style.width = Math.round(T.W * s) + "px"; svg.style.height = Math.round(T.H * s) + "px";
+    document.getElementById("zoomPct").textContent = Math.round(s * 100) + "%";
   }
-  function setZoom(z, anchorX, anchorY) {
-    const old = zoom == null ? fitScale() : zoom;
+  const cur = () => (zoom == null ? fitScale() : zoom);
+  function setZoom(z, ax, ay) {
+    const old = cur();
     zoom = Math.min(4, Math.max(0.05, z));
-    // keep the point under the cursor (or the centre) in place
-    const ax = anchorX ?? viewport.clientWidth / 2, ay = anchorY ?? viewport.clientHeight / 2;
+    ax = ax ?? viewport.clientWidth / 2; ay = ay ?? viewport.clientHeight / 2;
     const cx = (viewport.scrollLeft + ax) / old, cy = (viewport.scrollTop + ay) / old;
     applyZoom();
     viewport.scrollLeft = cx * zoom - ax; viewport.scrollTop = cy * zoom - ay;
   }
-  const cur = () => (zoom == null ? fitScale() : zoom);
   document.getElementById("zoomIn").onclick = () => setZoom(cur() * 1.25);
   document.getElementById("zoomOut").onclick = () => setZoom(cur() / 1.25);
   document.getElementById("zoomFit").onclick = () => { zoom = null; applyZoom(); };
@@ -454,156 +584,115 @@
     const r = viewport.getBoundingClientRect();
     setZoom(cur() * (ev.deltaY < 0 ? 1.15 : 1 / 1.15), ev.clientX - r.left, ev.clientY - r.top);
   }, { passive: false });
-  // drag to pan
   let pan = null;
-  viewport.addEventListener("mousedown", ev => {
-    if (ev.button !== 0) return;
-    pan = { x: ev.clientX, y: ev.clientY, l: viewport.scrollLeft, t: viewport.scrollTop };
-    viewport.classList.add("panning");
-  });
-  window.addEventListener("mousemove", ev => {
-    if (!pan) return;
-    viewport.scrollLeft = pan.l - (ev.clientX - pan.x);
-    viewport.scrollTop = pan.t - (ev.clientY - pan.y);
-  });
+  viewport.addEventListener("mousedown", ev => { if (ev.button === 0) { pan = { x: ev.clientX, y: ev.clientY, l: viewport.scrollLeft, t: viewport.scrollTop }; viewport.classList.add("panning"); } });
+  window.addEventListener("mousemove", ev => { if (pan) { viewport.scrollLeft = pan.l - (ev.clientX - pan.x); viewport.scrollTop = pan.t - (ev.clientY - pan.y); } });
   window.addEventListener("mouseup", () => { pan = null; viewport.classList.remove("panning"); });
-  viewport.addEventListener("dblclick", () => setView(card.classList.contains("max") ? "normal" : "max"));
+  viewport.addEventListener("dblclick", () => setView(view() === "max" ? "normal" : "max"));
 
+  const view = () => card.classList.contains("max") ? "max" : card.classList.contains("min") ? "min" : "normal";
   function setView(v) {
     card.classList.toggle("min", v === "min");
-    card.classList.toggle("max", v === "max" || v === "full");
-    card.classList.toggle("full", v === "full");
-    document.body.classList.toggle("full", v === "full");
-    document.getElementById("btnMin").textContent = v === "min" ? "▔" : "▁";
+    card.classList.toggle("max", v === "max");
+    document.body.classList.toggle("previewing", v === "max");
     document.getElementById("btnMin").title = v === "min" ? "Restore the drawing" : "Minimize the drawing";
-    document.getElementById("btnMax").textContent = v === "max" ? "❐" : "▢";
     document.getElementById("btnMax").title = v === "max" ? "Restore (Esc)" : "Maximize the drawing (Esc to restore)";
-    document.getElementById("btnFull").title = v === "full" ? "Restore (Esc)" : "Full window, hides the input panel (Esc to restore)";
+    document.getElementById("btnMin").setAttribute("aria-pressed", v === "min");
+    document.getElementById("btnMax").setAttribute("aria-pressed", v === "max");
+    zoom = null;
     requestAnimationFrame(applyZoom);
   }
-  const view = () => card.classList.contains("full") ? "full" : card.classList.contains("max") ? "max" : card.classList.contains("min") ? "min" : "normal";
   document.getElementById("btnMin").onclick = () => setView(view() === "min" ? "normal" : "min");
   document.getElementById("btnMax").onclick = () => setView(view() === "max" ? "normal" : "max");
-  document.getElementById("btnFull").onclick = () => setView(view() === "full" ? "normal" : "full");
-  window.addEventListener("keydown", ev => { if (ev.key === "Escape" && (view() === "max" || view() === "full")) setView("normal"); });
+  document.getElementById("btnPreview").onclick = () => setView("max");
+  document.getElementById("btnClosePreview").onclick = () => setView("normal");
+  window.addEventListener("keydown", ev => { if (ev.key === "Escape" && view() === "max") setView("normal"); });
   window.addEventListener("resize", () => { if (zoom == null) applyZoom(); });
-
-  // ---------- tables ----------
-  const n2 = v => Number(v).toFixed(2);
-  function drawTable(res) {
-    const head = ["BODY EXTN", "TOP OF STUB (L1)", "TOP OF STUB DIAGONAL", "CONC. LVL. (L2)", "CONC. LVL. DIAGONAL", "BOTTOM OF STUB (L3)", "BOTTOM OF STUB DIAGONAL"];
-    let html = "<tr>" + head.map(h => `<th>${h}</th>`).join("") + "</tr>";
-    for (const r of res.rows) html += `<tr><td>${r.label}</td><td>${n2(r.l1)}</td><td>${n2(r.l1_diag)}</td><td>${n2(r.l2)}</td><td>${n2(r.l2_diag)}</td><td>${n2(r.l3)}</td><td>${n2(r.l3_diag)}</td></tr>`;
-    document.getElementById("tbl").innerHTML = html;
-    const s = [
-      ["Tan (I90)", res.tan.toFixed(6)], ["Angle ° (J90)", res.angle_deg.toFixed(4)],
-      ["2 Tan (F92)", res.two_tan.toFixed(6)], ["Face (I92)", res.face.toFixed(6)],
-      ["Face × 2200 (J92)", res.face_x2200.toFixed(3)], ["Develop (I93)", res.develop.toFixed(6)],
-      ["Develop × 2200 (J93)", res.develop_x2200.toFixed(3)], ["Second slope tan (I95)", res.second_slope_tan.toFixed(6)],
-      ["Second slope ° (J95)", res.second_slope_deg.toFixed(4)], ["Second slope COS-1 (I97)", res.second_slope_cos.toFixed(6)],
-      ["Conc. lvl to bottom of stub (I87)", fmtGeneral(res.conc_to_bottom_of_stub)], ["Bottom vertical diff (I88)", res.bottom_vertical_diff.toFixed(4)],
-      ["L1 height (F93)", fmtGeneral(res.l1_height)], ["L3 height (F94)", res.l3_height.toFixed(4)],
-      ["Slope face length (AF32)", res.slope_face_length.toFixed(3)], ["Slope develop length (AG31)", res.slope_develop_length.toFixed(3)],
-      ["Hole gauge (N88 / N89)", `${fmtGeneral(res.gauge_total)} / ${fmtGeneral(res.gauge_half)}`],
-    ];
-    document.getElementById("summary").innerHTML = s.map(([k, v]) => `<div><span>${k}</span><b>${v}</b></div>`).join("");
-  }
-
-  function update() {
-    try {
-      lastResult = E.calculate(state(), sheet);
-      showErr("");
-      drawFields(lastResult, document.getElementById("chkHighlight").checked);
-      drawTable(lastResult);
-      refreshLinkPlaceholders();
-    } catch (e) { showErr(e.message); }
-  }
 
   // ---------- exports ----------
   const stamp = () => new Date().toISOString().slice(0, 10);
-  const fileBase = () => "PROP_" + sheet.replace("-", "_");
+  const fileBase = () => "PROP_" + E.SHEETS[sheet].label.replace(/\s+/g, "_");
   function download(name, blobOrText, type) {
     const blob = blobOrText instanceof Blob ? blobOrText : new Blob([blobOrText], { type });
     const a = document.createElement("a");
     a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click();
     setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 500);
   }
-  const keepMarkers = () => document.getElementById("chkHighlightExport").checked;
-  const restoreMarkers = () => drawFields(lastResult, document.getElementById("chkHighlight").checked);
-
-  document.getElementById("btnPng").onclick = () => {
-    if (!lastResult) return;
-    const T = tpl();
-    drawFields(lastResult, keepMarkers());
-    const clone = svg.cloneNode(true);
-    clone.removeAttribute("style"); clone.setAttribute("width", T.W); clone.setAttribute("height", T.H);
-    const xml = new XMLSerializer().serializeToString(clone);
-    restoreMarkers();
-    const img = new Image();
-    img.onload = () => {
-      const c = document.createElement("canvas"); c.width = T.W; c.height = T.H;
-      const ctx = c.getContext("2d"); ctx.fillStyle = "#fff"; ctx.fillRect(0, 0, c.width, c.height);
-      ctx.drawImage(img, 0, 0, T.W, T.H);
-      c.toBlob(b => download(`${fileBase()}_${stamp()}.png`, b), "image/png");
-    };
-    img.onerror = () => showErr("PNG export failed in this browser");
-    img.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(xml);
-  };
 
   document.getElementById("btnPdf").onclick = () => {
     if (!lastResult) return;
     const before = view();
     if (before === "min") setView("normal");
-    drawFields(lastResult, keepMarkers());
-    const restore = () => { restoreMarkers(); if (before === "min") setView("min"); window.removeEventListener("afterprint", restore); };
+    drawFields(lastResult, false);   // markers are never printed
+    const restore = () => {
+      drawFields(lastResult, document.getElementById("chkHighlight").checked);
+      if (before === "min") setView("min");
+      window.removeEventListener("afterprint", restore);
+    };
     window.addEventListener("afterprint", restore);
     window.print();
   };
 
-  document.getElementById("btnSave").onclick = () =>
-    download(`${fileBase()}_inputs_${stamp()}.json`, JSON.stringify({ sheet, inputs: state() }, null, 2), "application/json");
-  document.getElementById("btnLoad").onclick = () => document.getElementById("fileLoad").click();
-  document.getElementById("fileLoad").onchange = (ev) => {
-    const f = ev.target.files[0]; if (!f) return;
-    f.text().then(txt => {
-      const d = JSON.parse(txt);
-      const s = SHEET_KEYS.includes(d.sheet) ? d.sheet : sheet;  // files from before LEG existed have no sheet -> current tab
-      states[s] = Object.assign(freshState(s), d.inputs || d);
-      store.set(storeKey(s), JSON.stringify(states[s]));
-      switchSheet(s);
-    }).catch(e => showErr("Could not read file: " + e.message));
-    ev.target.value = "";
-  };
-  document.getElementById("btnReset").onclick = () => {
-    states[sheet] = freshState(sheet);
-    saveState(); buildInputs(); update();
-  };
-
-  document.getElementById("btnCopy").onclick = () => {
-    const tsv = [...document.querySelectorAll("#tbl tr")].map(tr => [...tr.children].map(td => td.textContent).join("\t")).join("\n");
-    navigator.clipboard.writeText(tsv).then(() => showErr(""), () => showErr("Clipboard blocked by browser"));
-  };
-  document.getElementById("btnCsv").onclick = () => {
-    const csv = [...document.querySelectorAll("#tbl tr")].map(tr => [...tr.children].map(td => `"${td.textContent}"`).join(",")).join("\r\n");
-    download(`${fileBase()}_table_${stamp()}.csv`, csv, "text/csv");
-  };
-
-  // Excel: the real workbook filled with the page values (both sheets, each with its own tab's values)
+  // logo as a PNG shaped like the logo box of a sheet (no stretching in Excel)
+  function logoPngFor(s) {
+    const d = logoData(states[s].logo), box = window.TEMPLATES[s].fields.logo;
+    if (!d || !box) return Promise.resolve(null);
+    return new Promise(resolve => {
+      const img = new Image();
+      img.onload = () => {
+        const bw = box.box[2] - box.box[0], bh = box.box[3] - box.box[1];
+        const H = 240, W = Math.round(H * bw / bh);
+        const c = document.createElement("canvas"); c.width = W; c.height = H;
+        const k = Math.min(W / img.width, H / img.height), w = img.width * k, h = img.height * k;
+        c.getContext("2d").drawImage(img, (W - w) / 2, (H - h) / 2, w, h);
+        c.toBlob(b => b.arrayBuffer().then(ab => resolve(new Uint8Array(ab))), "image/png");
+      };
+      img.onerror = () => resolve(null);
+      img.src = d;
+    });
+  }
   document.getElementById("btnXlsx").onclick = async () => {
     const btn = document.getElementById("btnXlsx");
-    if (!window.EXCEL_TEMPLATE || !window.ExcelExport) { showErr("Excel template missing (web/excel_template.js)"); return; }
+    if (!window.EXCEL_TEMPLATE || !window.ExcelExport) { showErr("Excel template missing (excel_template.js)"); return; }
     if (typeof DecompressionStream === "undefined") { showErr("Export Excel needs a current Chrome or Edge"); return; }
     btn.disabled = true; btn.textContent = "Exporting…";
     try {
-      const blob = await window.ExcelExport.build(window.EXCEL_TEMPLATE.data, states);
+      const logos = {};
+      for (const s of SHEET_KEYS) logos[s] = await logoPngFor(s);
+      const blob = await window.ExcelExport.build(window.EXCEL_TEMPLATE.data, states, E, logos);
       download(`PROP_Calculator_${stamp()}.xlsx`, blob);
       showErr("");
     } catch (e) { showErr("Excel export failed: " + e.message); }
     finally { btn.disabled = false; btn.textContent = "Export Excel"; }
   };
 
-  document.getElementById("chkHighlight").onchange = update;
+  document.getElementById("btnSave").onclick = () => {
+    const st = state(), out = { sheet, inputs: st };
+    if (isCustom(st.logo)) out.customLogo = { name: st.logo, data: logoData(st.logo) };   // travels with the file
+    download(`${fileBase()}_inputs_${stamp()}.json`, JSON.stringify(out, null, 2), "application/json");
+  };
+  document.getElementById("btnLoad").onclick = () => document.getElementById("fileLoad").click();
+  document.getElementById("fileLoad").onchange = (ev) => {
+    const f = ev.target.files[0]; if (!f) return;
+    f.text().then(txt => {
+      const d = JSON.parse(txt);
+      const s = SHEET_KEYS.includes(d.sheet) ? d.sheet : sheet;
+      if (d.customLogo && d.customLogo.name && d.customLogo.data && !logoData(d.customLogo.name)) {
+        customLogos.push(d.customLogo); saveCustomLogos();
+      }
+      states[s] = Object.assign(E.defaultInputs(s), d.inputs || d);
+      store.set(storeKey(s), JSON.stringify(states[s]));
+      switchSheet(s);
+    }).catch(e => showErr("Could not read file: " + e.message));
+    ev.target.value = "";
+  };
+  document.getElementById("btnReset").onclick = () => {
+    if (!confirm(`Reset all ${E.SHEETS[sheet].label} values to the Excel values?`)) return;
+    states[sheet] = E.defaultInputs(sheet);
+    saveState(); buildInputs(); update();
+  };
 
+  document.getElementById("chkHighlight").onchange = update;
   switchSheet(sheet);
 })();
 </script>

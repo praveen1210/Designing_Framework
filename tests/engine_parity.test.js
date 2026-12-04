@@ -1,9 +1,9 @@
 // Checks the browser engine against the same Excel golden values as the Python tests.
-//   node --test tests/
+//   node --test tests/engine_parity.test.js
 const test = require("node:test");
 const assert = require("node:assert");
 const path = require("path");
-const { calculate } = require(path.join(__dirname, "..", "web", "prop_engine.js"));
+const { calculate, titleBlock, SHEET_CELLS } = require(path.join(__dirname, "..", "web", "prop_engine.js"));
 const golden = require("./expected_sst.json");
 
 const close = (a, b, msg) => assert.ok(Math.abs(a - b) <= 1e-6, `${msg}: got ${a}, expected ${b}`);
@@ -14,34 +14,40 @@ for (const c of golden.cases) {
     for (const [k, v] of Object.entries(c.results)) close(r[k], v, k);
     c.rows.forEach((exp, i) => {
       assert.strictEqual(r.rows[i].label, exp.label);
-      for (const k of ["l1", "l1_diag", "l2", "l2_diag", "l3", "l3_diag"]) close(r.rows[i][k], exp[k], `${exp.label} ${k}`);
+      for (const [, k] of SHEET_CELLS[c.sheet].table) close(r.rows[i][k], exp[k], `${exp.label} ${k}`);
     });
   });
-}
-
-for (const c of golden.cases) {
   test(`JS title block matches Excel: ${c.name}`, () => {
     const r = calculate(c.inputs, c.sheet);
-    for (const [cell, v] of Object.entries(c.labels)) assert.strictEqual(r.labels[cell], v, cell);
+    for (const [k, v] of Object.entries(c.labels)) assert.deepStrictEqual(r.labels[k], v, k);
   });
 }
 
+test("RC: C25 = C27 + C29 when blank, typed value wins", () => {
+  assert.strictEqual(calculate({}, "SST-RC").conc_to_gl, 2225);
+  assert.strictEqual(calculate({ rc_height: 2500 }, "SST-RC").conc_to_gl, 2725);
+  assert.strictEqual(calculate({ conc_to_gl: 2400 }, "SST-RC").conc_to_gl, 2400);
+  close(calculate({}, "SST-RC").existing_stub_height, 1225.71, "E87");
+});
+
+test("RC cells are two columns right of BODY", () => {
+  assert.strictEqual(SHEET_CELLS["SST-RC"].hole_gap, "V35");
+  assert.strictEqual(SHEET_CELLS["SST-RC"].doc_no[0], "P80");
+  assert.strictEqual(SHEET_CELLS["SST-RC"].top_of_stub_height, "C17");
+  assert.strictEqual(SHEET_CELLS["SST-RC"].table.length, 8);
+});
+
 test("title block: blank follows Excel link, override wins, doc no split", () => {
-  const { titleBlock } = require(path.join(__dirname, "..", "web", "prop_engine.js"));
   let tb = titleBlock({ dsgn_name: "ABC", chkd_name: "XYZ", dsgn_date: "01.01.27" });
-  assert.strictEqual(tb.AA60, "ABC"); assert.strictEqual(tb.AE60, "XYZ");
-  assert.strictEqual(tb.P77, "01.01.27"); assert.strictEqual(tb.P78, "01.01.27");
+  assert.strictEqual(tb.rev_designed, "ABC"); assert.strictEqual(tb.rev_drawn, "XYZ");
+  assert.strictEqual(tb.chkd_date, "01.01.27"); assert.strictEqual(tb.appd_date, "01.01.27");
   tb = titleBlock({ rev_checked: "KMR", appd_date: "06.01.27", doc_no: "ABC" });
-  assert.strictEqual(tb.AC60, "KMR"); assert.strictEqual(tb.P78, "06.01.27");
-  assert.deepStrictEqual([tb.N80, tb.O80, tb.P80, tb.Q80], ["A", "B", "C", ""]);
-  assert.strictEqual(tb.BALLOON, "51");
+  assert.strictEqual(tb.rev_checked, "KMR"); assert.strictEqual(tb.appd_date, "06.01.27");
+  assert.deepStrictEqual(tb.doc_no.slice(0, 4), ["A", "B", "C", ""]);
+  assert.strictEqual(tb.balloon_mark, "51");
 });
 
 test("rejects bad input", () => {
   assert.throws(() => calculate({ slope_vertical: 0 }));
   assert.throws(() => calculate({}, "SST-ARM"));
-});
-
-test("LEG defaults use the LEG sheet F91", () => {
-  assert.strictEqual(calculate({}, "SST-LEG").rows[2].l2, 455055 / 2);
 });

@@ -1,14 +1,17 @@
 /*
- * Export Excel: fills the real "PROP_Calculator(Square) .xlsx" (embedded in
+ * Export Excel: fills the real "PROP_Calculator(Square).xlsx" (embedded in
  * excel_template.js) with the values from the page and returns a new .xlsx.
  *
- *  - both sheets are filled, each with its own tab's values
+ *  - every sheet (BODY EXTN, LEG EXTN, RC) is filled with its own values
  *  - formulas are kept; cached results are removed and Excel is told to
  *    recalculate on open, so the tables are Excel's own result
  *  - pictures, shapes and print settings are untouched (XML-level edit)
+ *  - the client logo picture is swapped for the chosen logo, per sheet
  *  - the empty balloon circle next to the angle size gets its number (51)
- *  - title-block "link" fields left blank keep their Excel formula
+ *  - title-block "link" fields left blank keep their Excel formula;
+ *    RC C25 left blank becomes =C27+C29
  *
+ * Which cell holds which value comes from prop_engine.js (SHEET_CELLS).
  * No libraries: reads the zip with the browser's DecompressionStream and writes
  * changed parts uncompressed (valid .xlsx, Excel opens it normally).
  */
@@ -18,25 +21,12 @@
 })(typeof self !== "undefined" ? self : this, function () {
   "use strict";
 
-  const SHEET_NAMES = { "SST-BODY": "PROP TYPE SST-BODY", "SST-LEG": "PROP TYPE SST-LEG" };
-
-  // cell -> [input key, kind]   kind: num | text | auto (number if it looks like one) | link
-  const CELL_INPUTS = {
-    C18: ["top_of_stub_height", "num"], C25: ["conc_to_gl", "num"], C40: ["stub_below_gl", "num"],
-    B32: ["leg_width", "num"], B31: ["leg_size_text_2", "text"], B30: ["leg_size_text_3", "text"],
-    Y30: ["hole_text", "text"], N33: ["slotted_hole_text", "text"],
-    W31: ["plate_dim_1", "num"], W32: ["plate_dim_2", "num"], T35: ["hole_gap", "num"],
-    S37: ["angle_size_text", "text"], AD32: ["slope_vertical", "num"], AE37: ["slope_horizontal", "num"],
-    F91: ["base_width_conc_lvl", "num"], AD40: ["tower_slope_label", "text"],
-    L60: ["rev_date", "text"], P60: ["rev_no", "auto"], R60: ["rev_desc", "text"], AG60: ["rev_checked_2", "text"],
-    L65: ["client", "text"], N71: ["project", "text"],
-    N75: ["dsgn_name", "text"], N76: ["drwn_name", "text"], N77: ["chkd_name", "text"], N78: ["appd_name", "text"],
-    P75: ["dsgn_date", "text"], P76: ["drwn_date", "text"],
-    // blank = keep the Excel formula
-    AA60: ["rev_designed", "link"], AC60: ["rev_checked", "link"], AE60: ["rev_drawn", "link"],
-    AI60: ["rev_approved", "link"], P77: ["chkd_date", "link"], P78: ["appd_date", "link"],
-  };
-  const DOC_NO_CELLS = "N O P Q R S T U V W X Y Z AA AB AC AD AE AF AG".split(" ").map(c => c + "80");
+  const NUMERIC = ["top_of_stub_height", "conc_to_gl", "stub_below_gl", "leg_width", "plate_dim_1", "plate_dim_2",
+    "hole_gap", "slope_vertical", "slope_horizontal", "base_width_conc_lvl", "rc_conc_to_gl", "rc_height"];
+  const TEXT = ["leg_size_text_2", "leg_size_text_3", "hole_text", "slotted_hole_text", "angle_size_text",
+    "tower_slope_label", "rev_date", "rev_desc", "rev_checked_2", "client", "project",
+    "dsgn_name", "drwn_name", "chkd_name", "appd_name", "dsgn_date", "drwn_date"];
+  const AUTO = ["rev_no"];   // number if it looks like one (Excel stores 0 as a number)
 
   // ---------------- zip ----------------
   const CRC_TABLE = (() => {
@@ -112,29 +102,39 @@
   // ---------------- xml edits ----------------
   const esc = s => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
   const looksNumber = v => /^-?\d+(\.\d+)?$/.test(String(v).trim());
+  const isBlank = v => v == null || String(v).trim() === "";
 
-  function setCell(xml, ref, value, asNumber) {
+  function setCell(xml, ref, value, how) {   // how: "num" | "text" | "formula"
     const re = new RegExp(`<c r="${ref}"(\\s+s="\\d+")?[^>]*?(?:/>|>[\\s\\S]*?</c>)`);
     const m = xml.match(re);
     if (!m) throw new Error("Cell " + ref + " not found in template");
     const style = m[1] || "";
     let cell;
-    if (value === "" || value == null) cell = `<c r="${ref}"${style}/>`;
-    else if (asNumber) cell = `<c r="${ref}"${style}><v>${Number(value)}</v></c>`;
+    if (isBlank(value)) cell = `<c r="${ref}"${style}/>`;
+    else if (how === "num") cell = `<c r="${ref}"${style}><v>${Number(value)}</v></c>`;
+    else if (how === "formula") cell = `<c r="${ref}"${style}><f>${esc(value)}</f></c>`;
     else cell = `<c r="${ref}"${style} t="inlineStr"><is><t xml:space="preserve">${esc(value)}</t></is></c>`;
     return xml.replace(re, cell);
   }
 
-  function fillSheet(xml, inputs) {
-    for (const [ref, [key, kind]] of Object.entries(CELL_INPUTS)) {
-      const v = inputs[key] == null ? "" : String(inputs[key]);
-      if (kind === "link") { if (v.trim()) xml = setCell(xml, ref, v, false); continue; }  // blank: keep formula
-      const num = kind === "num" || (kind === "auto" && looksNumber(v));
-      if (kind === "num" && !isFinite(Number(v))) throw new Error(key + " must be a number");
-      xml = setCell(xml, ref, v, num);
+  function fillSheet(xml, inputs, cells, sheet) {
+    for (const key of NUMERIC) {
+      if (!cells[key]) continue;
+      const v = inputs[key];
+      if (key === "conc_to_gl" && sheet === "SST-RC" && isBlank(v)) {   // "2225 = 225 + 2000"
+        xml = setCell(xml, cells[key], `${cells.rc_conc_to_gl}+${cells.rc_height}`, "formula");
+        continue;
+      }
+      if (!isFinite(Number(v)) || isBlank(v)) throw new Error(key + " must be a number");
+      xml = setCell(xml, cells[key], v, "num");
+    }
+    for (const key of TEXT) if (cells[key]) xml = setCell(xml, cells[key], inputs[key] ?? "", "text");
+    for (const key of AUTO) if (cells[key]) xml = setCell(xml, cells[key], inputs[key] ?? "", looksNumber(inputs[key]) ? "num" : "text");
+    for (const key of ["rev_designed", "rev_checked", "rev_drawn", "rev_approved", "chkd_date", "appd_date"]) {
+      if (cells[key] && !isBlank(inputs[key])) xml = setCell(xml, cells[key], inputs[key], "text");  // blank: keep formula
     }
     const doc = String(inputs.doc_no || "");
-    DOC_NO_CELLS.forEach((ref, i) => { const ch = doc[i] || ""; xml = setCell(xml, ref, ch, /^\d$/.test(ch)); });
+    cells.doc_no.forEach((ref, i) => { const ch = doc[i] || ""; xml = setCell(xml, ref, ch, /^\d$/.test(ch) ? "num" : "text"); });
     // drop cached formula results so Excel shows its own fresh result
     xml = xml.replace(/<c ([^>]*?)>(<f[^>]*(?:\/>|>[^<]*<\/f>))<v>[^<]*<\/v><\/c>/g,
       (all, attrs, f) => `<c ${attrs.replace(/\s+t="[^"]*"/, "")}>${f}</c>`);
@@ -143,7 +143,7 @@
 
   function fillBalloon(xml, mark) {
     const i = xml.indexOf('prst="flowChartConnector"');
-    if (i < 0 || !String(mark || "").trim()) return xml;
+    if (i < 0 || isBlank(mark)) return xml;
     const end = xml.indexOf("</xdr:sp>", i);
     let sp = xml.slice(i, end);
     sp = sp.replace(/<a:bodyPr[^>]*\/>/, '<a:bodyPr vertOverflow="overflow" horzOverflow="overflow" lIns="0" tIns="0" rIns="0" bIns="0" rtlCol="0" anchor="ctr"/>')
@@ -151,16 +151,24 @@
     return xml.slice(0, i) + sp + xml.slice(end);
   }
 
-  function partOf(entries, name) { return entries.find(e => e.name === name); }
+  // r:embed id of the picture anchored on the client row (the client logo)
+  function logoRelId(drawingXml, clientRow) {
+    const re = /<xdr:(twoCellAnchor|oneCellAnchor)[^>]*>([\s\S]*?)<\/xdr:\1>/g;
+    let m;
+    while ((m = re.exec(drawingXml))) {
+      const emb = m[2].match(/r:embed="([^"]+)"/), row = m[2].match(/<xdr:from>[\s\S]*?<xdr:row>(\d+)<\/xdr:row>/);
+      if (emb && row && Number(row[1]) + 1 === clientRow) return emb[1];
+    }
+    return null;
+  }
 
-  // workbook sheet name -> sheet xml path and its drawing xml path
-  function sheetParts(wb, wbRels, rels) {
+  function sheetParts(wb, wbRels, rels, sheets) {
     const out = {};
-    for (const [key, name] of Object.entries(SHEET_NAMES)) {
-      const rid = (wb.match(new RegExp(`<sheet [^>]*name="${name}"[^>]*r:id="([^"]+)"`)) || [])[1];
+    for (const [key, info] of Object.entries(sheets)) {
+      const rid = (wb.match(new RegExp(`<sheet [^>]*name="${info.title}"[^>]*r:id="([^"]+)"`)) || [])[1];
+      if (!rid) continue;   // sheet not in this workbook
       const target = (wbRels.match(new RegExp(`<Relationship [^>]*Id="${rid}"[^>]*Target="([^"]+)"`)) ||
                       wbRels.match(new RegExp(`<Relationship [^>]*Target="([^"]+)"[^>]*Id="${rid}"`)) || [])[1];
-      if (!target) throw new Error("Sheet not found in template: " + name);
       const sheet = "xl/" + target.replace(/^\/?xl\//, "");
       const relXml = rels(sheet.replace("worksheets/", "worksheets/_rels/") + ".rels") || "";
       const d = (relXml.match(/Target="[^"]*drawings\/([^"]+)"/) || [])[1];
@@ -169,37 +177,57 @@
     return out;
   }
 
-  /** states: { "SST-BODY": inputs, "SST-LEG": inputs }  ->  Promise<Blob> */
-  async function build(templateBase64, states) {
+  /**
+   * engine: PropEngine (SHEETS, SHEET_CELLS)
+   * states: { "SST-BODY": inputs, "SST-LEG": inputs, "SST-RC": inputs }
+   * logoPngs: optional { sheetKey: Uint8Array PNG } — logo to put in that sheet's title block
+   * -> Promise<Blob>
+   */
+  async function build(templateBase64, states, engine, logoPngs) {
     const bin = atob(templateBase64);
     const buf = new Uint8Array(bin.length);
     for (let i = 0; i < bin.length; i++) buf[i] = bin.charCodeAt(i);
     let entries = readZip(buf).filter(e => e.name !== "xl/calcChain.xml");
     const dec = new TextDecoder(), enc = new TextEncoder();
-    const text = async name => { const e = partOf(entries, name); return e ? dec.decode(await inflate(e)) : null; };
+    const text = async name => { const e = entries.find(x => x.name === name); return e ? dec.decode(await inflate(e)) : null; };
     const relsCache = {};
     for (const e of entries) if (e.name.endsWith(".rels")) relsCache[e.name] = await text(e.name);
 
-    const edits = {};
+    const edits = {}, added = [];
     const wb = await text("xl/workbook.xml");
-    const parts = sheetParts(wb, relsCache["xl/_rels/workbook.xml.rels"], n => relsCache[n]);
+    const parts = sheetParts(wb, relsCache["xl/_rels/workbook.xml.rels"], n => relsCache[n], engine.SHEETS);
     for (const [key, p] of Object.entries(parts)) {
       if (!states[key]) continue;
-      edits[p.sheet] = fillSheet(await text(p.sheet), states[key]);
-      if (p.drawing) edits[p.drawing] = fillBalloon(await text(p.drawing), states[key].balloon_mark);
+      const cells = engine.SHEET_CELLS[key];
+      edits[p.sheet] = fillSheet(await text(p.sheet), states[key], cells, key);
+      if (!p.drawing) continue;
+      const drawingXml = await text(p.drawing);
+      edits[p.drawing] = fillBalloon(drawingXml, states[key].balloon_mark);
+      const png = logoPngs && logoPngs[key];
+      const rid = png && logoRelId(drawingXml, Number(cells.client.replace(/[A-Z]/g, "")));
+      if (rid) {
+        const media = `df_logo_${key.toLowerCase().replace(/[^a-z]/g, "")}.png`;
+        const relPath = p.drawing.replace("drawings/", "drawings/_rels/") + ".rels";
+        edits[relPath] = relsCache[relPath].replace(new RegExp(`(<Relationship [^>]*Id="${rid}"[^>]*Target=")[^"]*(")`), `$1../media/${media}$2`);
+        added.push({ name: "xl/media/" + media, data: png });
+      }
     }
     // recalculate everything when Excel opens the file
     edits["xl/workbook.xml"] = wb.replace(/<calcPr[^>]*\/>/, m => m.replace(/\s*fullCalcOnLoad="[^"]*"/, "").replace("/>", ' fullCalcOnLoad="1"/>'));
-    edits["[Content_Types].xml"] = (await text("[Content_Types].xml")).replace(/<Override PartName="\/xl\/calcChain.xml"[^>]*\/>/, "");
+    let ct = (await text("[Content_Types].xml")).replace(/<Override PartName="\/xl\/calcChain.xml"[^>]*\/>/, "");
+    if (!/Extension="png"/i.test(ct)) ct = ct.replace("</Types>", '<Default Extension="png" ContentType="image/png"/></Types>');
+    edits["[Content_Types].xml"] = ct;
     edits["xl/_rels/workbook.xml.rels"] = relsCache["xl/_rels/workbook.xml.rels"].replace(/<Relationship [^>]*calcChain[^>]*\/>/, "");
 
+    const stamp = entries[0];
     entries = entries.map(e => {
       if (!(e.name in edits)) return e;
       const data = enc.encode(edits[e.name]);
       return { name: e.name, method: 0, time: e.time, date: e.date, crc: crc32(data), usize: data.length, raw: data };
     });
+    for (const a of added) entries.push({ name: a.name, method: 0, time: stamp.time, date: stamp.date, crc: crc32(a.data), usize: a.data.length, raw: a.data });
     return writeZip(entries);
   }
 
-  return { build, CELL_INPUTS, DOC_NO_CELLS };
+  return { build };
 });
