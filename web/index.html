@@ -124,10 +124,9 @@
   .switch input { position:absolute; opacity:0; width:1px; height:1px; }
   .switch .track { width:36px; height:20px; border-radius:10px; background:var(--track); position:relative; transition:background .15s; }
   .switch .track::after { content:""; position:absolute; top:2px; left:2px; width:16px; height:16px; border-radius:50%; background:#fff; box-shadow:0 1px 2px rgba(0,0,0,.35); transition:left .15s; }
-  .switch input:checked + .track { background:var(--cobalt); }
+  .switch input:checked + .track { background:var(--marker); box-shadow:inset 0 0 0 1px var(--marker-edge); }
   .switch input:checked + .track::after { left:18px; }
   .switch input:focus-visible + .track { outline:2px solid var(--cobalt); outline-offset:2px; }
-  .switch .swatch { width:12px; height:12px; background:var(--marker); border:1px solid var(--marker-edge); }
   .tools { display:flex; align-items:stretch; border:1px solid var(--frame); border-radius:4px; overflow:hidden; }
   .tool { border:0; border-left:1px solid var(--rule); background:var(--surface); padding:5px 10px; cursor:pointer; min-width:34px; display:inline-flex; align-items:center; justify-content:center; }
   .tool:first-child { border-left:0; }
@@ -215,7 +214,7 @@
     <button class="tb" id="btnSave" title="Save these values to a .json file"><svg class="i"><use href="#i-save"/></svg>Save inputs</button>
     <button class="tb" id="btnLoad" title="Load values from a .json file"><svg class="i"><use href="#i-open"/></svg>Load inputs</button>
     <button class="tb" id="btnReset" title="Back to the values saved in the Excel for this prop type"><svg class="i"><use href="#i-reset"/></svg>Reset</button>
-    <button class="tb" id="btnXlsx" title="Your PROP_Calculator workbook filled with these values (all prop types); Excel recalculates on open"><svg class="i"><use href="#i-xls"/></svg>Export Excel</button>
+    <button class="tb" id="btnXlsx" title="Download this prop type as an Excel sheet (values only, drawing only)"><svg class="i"><use href="#i-xls"/></svg>Export Excel</button>
     <button class="tb" id="btnPdf" title="Download the drawing as an A3 PDF file"><svg class="i"><use href="#i-pdf"/></svg>Export PDF</button>
     <button class="tb" id="btnPrint" title="Print the drawing (A3 landscape)"><svg class="i"><use href="#i-print"/></svg>Print</button>
     <input type="file" id="fileLoad" accept=".json" hidden>
@@ -231,7 +230,7 @@
     <div class="bar">
       <h2 id="drawingTitle">Drawing</h2>
       <label class="switch" title="Highlight the editable values on the drawing (never printed)">
-        <input type="checkbox" id="chkHighlight" checked><span class="track"></span><span class="swatch"></span>Input Markers
+        <input type="checkbox" id="chkHighlight" checked><span class="track"></span>Input Markers
       </label>
       <div class="tools" role="group" aria-label="Zoom">
         <button class="tool" id="zoomOut" title="Zoom out (Ctrl + wheel)" aria-label="Zoom out"><svg class="i"><use href="#i-minus"/></svg></button>
@@ -753,10 +752,9 @@
     if (typeof DecompressionStream === "undefined") { showErr("Export Excel needs a current Chrome or Edge"); return; }
     busy(btnXlsx, "Creating Excel…", async () => {
       try {
-        const logos = {};
-        for (const s of SHEET_KEYS) logos[s] = await logoPngFor(s);
-        const blob = await window.ExcelExport.build(window.EXCEL_TEMPLATE.data, states, E, logos);
-        download(`PROP_Calculator_${stamp()}.xlsx`, blob);
+        const logos = { [sheet]: await logoPngFor(sheet) };
+        const blob = await window.ExcelExport.build(window.EXCEL_TEMPLATE.data, states, E, logos, { only: sheet });
+        download(`${fileBase()}_${stamp()}.xlsx`, blob);
         showErr("");
       } catch (e) { showErr("Export Excel failed: " + e.message); }
     });

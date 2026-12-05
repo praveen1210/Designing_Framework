@@ -2,7 +2,8 @@
  * Export Excel: fills the real "PROP_Calculator(Square).xlsx" (embedded in
  * excel_template.js) with the values from the page and returns a new .xlsx.
  *
- *  - every sheet (BODY EXTN, LEG EXTN, RC) is filled with its own values
+ *  - only the chosen prop type's sheet is kept (opts.only); the other sheets, their
+ *    drawings, print areas and unused pictures are removed from the file
  *  - values only: every formula on the drawing (table, slope lengths, linked
  *    title-block cells) is replaced by the value the engine calculated, and the
  *    calculation rows under the drawing (row 85 down) are removed, so the file,
@@ -191,13 +192,78 @@
     return out;
   }
 
+  // ---------------- keep one sheet ----------------
+  const relTarget = (rels, id) => (rels.match(new RegExp(`<Relationship [^>]*Id="${id}"[^>]*Target="([^"]+)"`)) ||
+                                   rels.match(new RegExp(`<Relationship [^>]*Target="([^"]+)"[^>]*Id="${id}"`)) || [])[1];
+  const resolve = (base, target) => {   // "xl/worksheets/sheet1.xml" + "../drawings/drawing1.xml"
+    if (target.startsWith("/")) return target.slice(1);
+    const parts = base.split("/").slice(0, -1);
+    for (const seg of target.split("/")) { if (seg === "..") parts.pop(); else if (seg !== ".") parts.push(seg); }
+    return parts.join("/");
+  };
+  const relsPathOf = part => part.replace(/([^/]+)$/, "_rels/$1.rels");
+
+  // parts removed with a sheet: the sheet, its rels and everything those rels point to
+  // (drawing, printer settings), plus the drawing's rels; media only if no kept part uses it
+  function dropSheets(edits, removed, entries, relsCache, keptName) {
+    const drop = new Set();
+    const keptTargets = new Set();
+    const walk = (part, into) => {
+      const rp = relsPathOf(part), rels = relsCache[rp] || edits[rp];
+      into.add(part); if (rels) into.add(rp);
+      if (!rels) return;
+      for (const m of rels.matchAll(/Target="([^"]+)"[^>]*?(TargetMode="External")?/g)) {
+        if (m[2]) continue;
+        const t = resolve(part, m[1]);
+        if (!into.has(t)) (t.includes("/media/") ? into.add(t) : walk(t, into));
+      }
+    };
+    for (const part of removed) walk(part, drop);
+    // media still used by a kept drawing stays (only media is shared between sheets)
+    for (const e of entries) if (e.name.endsWith(".rels") && !drop.has(e.name) && e.name !== "xl/_rels/workbook.xml.rels") {
+      const rels = edits[e.name] || relsCache[e.name] || "";
+      const owner = e.name.replace("_rels/", "").replace(/\.rels$/, "");
+      for (const m of rels.matchAll(/Target="([^"]+)"/g)) keptTargets.add(resolve(owner, m[1]));
+    }
+    for (const t of keptTargets) if (t.includes("/media/")) drop.delete(t);
+    // workbook.xml: sheets, print areas (renumbered), active tab
+    let wb = edits["xl/workbook.xml"];
+    const sheetTags = [...wb.matchAll(/<sheet [^>]*\/>/g)].map(m => m[0]);
+    const keepIdx = sheetTags.findIndex(t => t.includes(`name="${keptName}"`));
+    for (const t of sheetTags) if (!t.includes(`name="${keptName}"`)) wb = wb.replace(t, "");
+    wb = wb.replace(/<definedName [^>]*?localSheetId="(\d+)"[^>]*>[\s\S]*?<\/definedName>/g,
+      (m, id) => (Number(id) === keepIdx ? m.replace(/localSheetId="\d+"/, 'localSheetId="0"') : ""));
+    wb = wb.replace(/<definedNames>\s*<\/definedNames>/, "");
+    wb = wb.replace(/<workbookView ([^>]*?)\/>/, (m, a) => `<workbookView ${a.replace(/\s*(activeTab|firstSheet)="\d+"/g, "")} activeTab="0"/>`);
+    edits["xl/workbook.xml"] = wb;
+    // workbook rels: drop the removed sheets' relationships
+    let wbRels = edits["xl/_rels/workbook.xml.rels"];
+    wbRels = wbRels.replace(/<Relationship [^>]*\/>/g, r => {
+      const t = (r.match(/Target="([^"]+)"/) || [])[1];
+      return t && removed.includes(resolve("xl/workbook.xml", t)) ? "" : r;
+    });
+    edits["xl/_rels/workbook.xml.rels"] = wbRels;
+    // content types: no overrides for removed parts
+    edits["[Content_Types].xml"] = edits["[Content_Types].xml"].replace(/<Override PartName="\/([^"]+)"[^>]*\/>/g,
+      (m, name) => (drop.has(name) ? "" : m));
+    // docProps/app.xml lists sheet names and print areas
+    if (edits["docProps/app.xml"]) {
+      edits["docProps/app.xml"] = edits["docProps/app.xml"]
+        .replace(/<HeadingPairs>[\s\S]*?<\/HeadingPairs>/, '<HeadingPairs><vt:vector size="4" baseType="variant"><vt:variant><vt:lpstr>Worksheets</vt:lpstr></vt:variant><vt:variant><vt:i4>1</vt:i4></vt:variant><vt:variant><vt:lpstr>Named Ranges</vt:lpstr></vt:variant><vt:variant><vt:i4>1</vt:i4></vt:variant></vt:vector></HeadingPairs>')
+        .replace(/<TitlesOfParts>[\s\S]*?<\/TitlesOfParts>/, `<TitlesOfParts><vt:vector size="2" baseType="lpstr"><vt:lpstr>${esc(keptName)}</vt:lpstr><vt:lpstr>'${esc(keptName)}'!Print_Area</vt:lpstr></vt:vector></TitlesOfParts>`);
+    }
+    return drop;
+  }
+
   /**
    * engine: PropEngine (SHEETS, SHEET_CELLS)
    * states: { "SST-BODY": inputs, "SST-LEG": inputs, "SST-RC": inputs }
    * logoPngs: optional { sheetKey: Uint8Array PNG } — logo to put in that sheet's title block
+   * opts.only: keep only this prop type's sheet (e.g. "SST-LEG"); omit to keep all three
    * -> Promise<Blob>
    */
-  async function build(templateBase64, states, engine, logoPngs) {
+  async function build(templateBase64, states, engine, logoPngs, opts) {
+    opts = opts || {};
     const bin = atob(templateBase64);
     const buf = new Uint8Array(bin.length);
     for (let i = 0; i < bin.length; i++) buf[i] = bin.charCodeAt(i);
@@ -211,7 +277,7 @@
     const wb = await text("xl/workbook.xml");
     const parts = sheetParts(wb, relsCache["xl/_rels/workbook.xml.rels"], n => relsCache[n], engine.SHEETS);
     for (const [key, p] of Object.entries(parts)) {
-      if (!states[key]) continue;
+      if (!states[key] || (opts.only && key !== opts.only)) continue;
       const cells = engine.SHEET_CELLS[key];
       const res = engine.calculate(states[key], key);
       edits[p.sheet] = fillSheet(await text(p.sheet), res.inputs, cells, key, res);
@@ -231,6 +297,19 @@
     if (!/Extension="png"/i.test(ct)) ct = ct.replace("</Types>", '<Default Extension="png" ContentType="image/png"/></Types>');
     edits["[Content_Types].xml"] = ct;
     edits["xl/_rels/workbook.xml.rels"] = relsCache["xl/_rels/workbook.xml.rels"].replace(/<Relationship [^>]*calcChain[^>]*\/>/, "");
+    edits["xl/workbook.xml"] = edits["xl/workbook.xml"] || wb;
+    if (opts.only) {
+      if (!parts[opts.only]) throw new Error("Sheet not in the workbook: " + opts.only);
+      if (entries.some(e => e.name === "docProps/app.xml")) edits["docProps/app.xml"] = await text("docProps/app.xml");
+      for (const e of entries) if (e.name.endsWith(".rels") && !(e.name in edits)) edits[e.name] = relsCache[e.name];
+      const removed = Object.entries(parts).filter(([k]) => k !== opts.only).map(([, p]) => p.sheet);
+      const drop = dropSheets(edits, removed, entries, relsCache, engine.SHEETS[opts.only].title);
+      const kept = parts[opts.only].sheet;   // the only tab is the selected one
+      edits[kept] = edits[kept].replace(/<sheetView ([^>]*?)(\/?)>/, (m, a, close) =>
+        `<sheetView ${a.replace(/\s*tabSelected="\d+"/, "")} tabSelected="1"${close}>`);
+      entries = entries.filter(e => !drop.has(e.name));
+      for (const n of drop) delete edits[n];
+    }
 
     const stamp = entries[0];
     entries = entries.map(e => {

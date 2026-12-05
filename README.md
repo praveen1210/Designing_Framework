@@ -43,12 +43,12 @@ lisp/PROP1_AUTO.LSP         parked until the AutoCAD requirement is final
    travels with the file. To make a logo a default for everyone, put it in `logo/` and run
    `python tools/build_logos.py`.
 4. **Preview** shows the drawing full screen (Esc to close). On the drawing: zoom − / + /
-   Fit / 1:1 (Ctrl + wheel), drag to pan, minimize, maximize. **Input Markers** highlights the
-   editable values on the drawing; they are never printed.
+   Fit / 1:1 (Ctrl + wheel), drag to pan, minimize, maximize. **Input Markers** (yellow when on)
+   highlights the editable values on the drawing; they are never printed.
 5. **Export PDF** downloads `PROP_<type>_<date>.pdf` (A3 landscape, 300 dpi). **Print** opens the
    print dialog (A3, landscape, margins *None*).
-6. **Export Excel** → `PROP_Calculator_<date>.xlsx`: the workbook with all three prop types filled,
-   each sheet with its chosen logo and the balloon number. Values only: the formulas on the drawing
+6. **Export Excel** → `PROP_<type>_<date>.xlsx`: only the selected prop type's sheet, with its
+   chosen logo and the balloon number. Values only: the formulas on the drawing
    are replaced by their values and the calculation rows under the drawing are removed, so the file
    (and anything printed or saved from it) shows the drawing only.
 7. **Dark mode / Light mode** button at the top right; the choice is remembered. The drawing stays white.

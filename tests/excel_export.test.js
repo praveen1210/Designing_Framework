@@ -11,8 +11,8 @@ const tplJs = fs.readFileSync(path.join(__dirname, "..", "web", "excel_template.
 const TEMPLATE = tplJs.match(/data: "([^"]+)"/)[1];
 const SHEET_XML = { "SST-BODY": "xl/worksheets/sheet1.xml", "SST-LEG": "xl/worksheets/sheet2.xml", "SST-RC": "xl/worksheets/sheet3.xml" };
 
-async function exportWith(states) {
-  const blob = await X.build(TEMPLATE, states, E, {});
+async function exportWith(states, only) {
+  const blob = await X.build(TEMPLATE, states, E, {}, only ? { only } : {});
   const entries = X._readZip(new Uint8Array(await blob.arrayBuffer()));
   const dec = new TextDecoder();
   const read = async name => dec.decode(await X._inflate(entries.find(e => e.name === name)));
@@ -65,3 +65,35 @@ test("workbook no longer asks Excel to recalculate", async () => {
   assert.ok(!/fullCalcOnLoad/.test(await read("xl/workbook.xml")));
   assert.ok(!entries.some(e => e.name === "xl/calcChain.xml"));
 });
+
+for (const only of Object.keys(SHEET_XML)) {
+  test(`only the selected prop type is exported: ${only}`, async () => {
+    const { entries, read } = await exportWith(changed, only);
+    const names = entries.map(e => e.name);
+    const wb = await read("xl/workbook.xml");
+    const sheets = [...wb.matchAll(/<sheet [^>]*name="([^"]+)"/g)].map(m => m[1]);
+    assert.deepStrictEqual(sheets, [E.SHEETS[only].title]);
+    // the other sheets and their drawings are gone; nothing refers to a missing part
+    for (const [k, part] of Object.entries(SHEET_XML)) assert.strictEqual(names.includes(part), k === only, part);
+    const ct = await read("[Content_Types].xml");
+    for (const m of ct.matchAll(/<Override PartName="\/([^"]+)"/g)) assert.ok(names.includes(m[1]), "content type for missing " + m[1]);
+    for (const n of names.filter(n => n.endsWith(".rels"))) {
+      const owner = n.replace("_rels/", "").replace(/\.rels$/, "");
+      for (const m of (await read(n)).matchAll(/Target="([^"]+)"/g)) {
+        const dir = owner.split("/").slice(0, -1);
+        for (const seg of m[1].split("/")) seg === ".." ? dir.pop() : dir.push(seg);
+        const target = m[1].startsWith("/") ? m[1].slice(1) : dir.join("/");
+        assert.ok(names.includes(target), `${n} points to missing ${target}`);
+      }
+    }
+    // one print area, renumbered to the only sheet; app.xml lists just this sheet
+    assert.deepStrictEqual([...wb.matchAll(/localSheetId="(\d+)"/g)].map(m => m[1]), ["0"]);
+    assert.ok(/activeTab="0"/.test(wb));
+    const app = await read("docProps/app.xml");
+    assert.ok(app.includes(`<vt:lpstr>${E.SHEETS[only].title}</vt:lpstr>`) && !Object.values(E.SHEETS).some(s => s.title !== E.SHEETS[only].title && app.includes(s.title)));
+    // values are still the engine's
+    const xml = await read(SHEET_XML[only]), res = E.calculate(changed[only], only);
+    assert.ok(Math.abs(Number(cellText(xml, "E74")) - res.rows[0][E.SHEET_CELLS[only].table[0][1]]) < 1e-9);
+    assert.ok(/tabSelected="1"/.test(xml));
+  });
+}
