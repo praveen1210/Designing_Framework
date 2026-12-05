@@ -321,5 +321,6 @@
     return writeZip(entries);
   }
 
-  return { build, _readZip: readZip, _inflate: inflate };   // _ = for tests
+  // ONE_SHEET: this version honours opts.only (the page checks it, so a stale cached copy can't export all sheets)
+  return { build, ONE_SHEET: true, _readZip: readZip, _inflate: inflate };   // _ = for tests
 });
