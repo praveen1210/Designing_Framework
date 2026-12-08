@@ -11,6 +11,9 @@
  *  - pictures, shapes and print settings are untouched (XML-level edit)
  *  - the client logo picture is swapped for the chosen logo, per sheet
  *  - the empty balloon circle next to the angle size gets its number (51)
+ *  - doc. no.: the 20 strip cells are merged and hold up to 25 characters spread evenly
+ *  - client name / Job No.: font made smaller when the page had to shrink them
+ *    (opts.fontScale), so a long name stays clear of the logo
  *
  * Which cell holds which value comes from prop_engine.js (SHEET_CELLS).
  * No libraries: reads the zip with the browser's DecompressionStream and writes
@@ -125,7 +128,50 @@
 
   const rowOf = ref => Number(ref.replace(/[A-Z]/g, ""));
 
-  function fillSheet(xml, inputs, cells, sheet, res) {
+  // ---------------- styles: copies of a cell style with a smaller font / other alignment ----------------
+  function styleTools(stylesXml) {
+    let xml = stylesXml;
+    const xfBlock = () => xml.match(/<cellXfs count="(\d+)">([\s\S]*?)<\/cellXfs>/);
+    const fontBlock = () => xml.match(/<fonts count="(\d+)"([^>]*)>([\s\S]*?)<\/fonts>/);
+    const xfs = () => xfBlock()[2].match(/<xf [^>]*?(?:\/>|>[\s\S]*?<\/xf>)/g);
+    const fonts = () => fontBlock()[3].match(/<font>[\s\S]*?<\/font>|<font\/>/g);
+    function addFont(fontXml) {
+      const m = fontBlock(), n = Number(m[1]);
+      xml = xml.replace(m[0], `<fonts count="${n + 1}"${m[2]}>${m[3]}${fontXml}</fonts>`);
+      return n;
+    }
+    function addXf(xfXml) {
+      const m = xfBlock(), n = Number(m[1]);
+      xml = xml.replace(m[0], `<cellXfs count="${n + 1}">${m[2]}${xfXml}</cellXfs>`);
+      return n;
+    }
+    return {
+      // copy of style `s` with its font scaled by k (font size in 0.5 pt steps)
+      scaledFont(s, k) {
+        const xf = xfs()[s], fid = Number((xf.match(/fontId="(\d+)"/) || [0, 0])[1]);
+        const font = fonts()[fid];
+        const sz = Number((font.match(/<sz val="([\d.]+)"/) || [0, 11])[1]);
+        const nsz = Math.max(6, Math.floor(sz * k * 2) / 2);
+        const nf = addFont(/<sz /.test(font) ? font.replace(/<sz val="[\d.]+"\/>/, `<sz val="${nsz}"/>`) : font.replace("<font>", `<font><sz val="${nsz}"/>`));
+        let nxf = xf.replace(/fontId="\d+"/, `fontId="${nf}"`);
+        if (!/applyFont=/.test(nxf)) nxf = nxf.replace("<xf ", '<xf applyFont="1" ');
+        return addXf(nxf);
+      },
+      // copy of style `s` with a new <alignment>
+      aligned(s, alignment) {
+        let xf = xfs()[s];
+        xf = /<alignment[^>]*\/>/.test(xf) ? xf.replace(/<alignment[^>]*\/>/, alignment)
+          : xf.endsWith("/>") ? xf.replace(/\/>$/, `>${alignment}</xf>`) : xf.replace("</xf>", `${alignment}</xf>`);
+        if (!/applyAlignment=/.test(xf)) xf = xf.replace("<xf ", '<xf applyAlignment="1" ');
+        return addXf(xf);
+      },
+      get xml() { return xml; }
+    };
+  }
+  const styleOf = (xml, ref) => Number(((xml.match(new RegExp(`<c r="${ref}"(?:\\s+s="(\\d+)")?`)) || [])[1]) || 0);
+  const restyle = (xml, ref, s) => xml.replace(new RegExp(`<c r="${ref}"(\\s+s="\\d+")?`), `<c r="${ref}" s="${s}"`);
+
+  function fillSheet(xml, inputs, cells, sheet, res, styles, fontScale) {
     // inputs
     for (const key of NUMERIC) {
       if (!cells[key] || rowOf(cells[key]) > LAST_DRAWING_ROW) continue;   // F91 lives in the removed block
@@ -136,7 +182,20 @@
     for (const key of TEXT) if (cells[key]) xml = setCell(xml, cells[key], inputs[key] ?? "", "text");
     for (const key of AUTO) if (cells[key]) xml = setCell(xml, cells[key], inputs[key] ?? "", looksNumber(inputs[key]) ? "num" : "text");
     for (const key of LABELS) if (cells[key]) xml = setCell(xml, cells[key], res.labels[key], "text");
-    res.labels.doc_no.forEach((ch, i) => { xml = setCell(xml, cells.doc_no[i], ch, /^\d$/.test(ch) ? "num" : "text"); });
+    // doc. no.: the 20 strip cells become one merged cell; the characters (up to 25) are spread
+    // evenly across it ("distributed" alignment, one character per word)
+    const docCells = cells.doc_no, first = docCells[0], last = docCells[docCells.length - 1];
+    const chars = res.labels.doc_no.filter(ch => ch !== "");
+    docCells.forEach((ref, i) => { xml = setCell(xml, ref, i === 0 ? chars.join(" ") : "", "text"); });
+    xml = restyle(xml, first, styles.aligned(styleOf(xml, first), '<alignment horizontal="distributed" vertical="center" indent="1"/>'));
+    xml = /<mergeCells /.test(xml)
+      ? xml.replace(/<mergeCells count="(\d+)">/, (m, n) => `<mergeCells count="${Number(n) + 1}"><mergeCell ref="${first}:${last}"/>`)
+      : xml.replace(/<\/sheetData>/, `</sheetData><mergeCells count="1"><mergeCell ref="${first}:${last}"/></mergeCells>`);
+    // long client name / Job No.: same smaller font as on the page
+    for (const key of ["client", "job_no"]) {
+      const k = fontScale && fontScale[key];
+      if (cells[key] && k && k < 0.999) xml = restyle(xml, cells[key], styles.scaledFont(styleOf(xml, cells[key]), k));
+    }
     // calculated values instead of formulas
     for (const [key, field] of Object.entries(CALC)) if (cells[key]) xml = setCell(xml, cells[key], res[field], "num");
     res.rows.forEach((row, i) => {
@@ -274,13 +333,15 @@
     for (const e of entries) if (e.name.endsWith(".rels")) relsCache[e.name] = await text(e.name);
 
     const edits = {}, added = [];
+    let styles = null;
     const wb = await text("xl/workbook.xml");
     const parts = sheetParts(wb, relsCache["xl/_rels/workbook.xml.rels"], n => relsCache[n], engine.SHEETS);
     for (const [key, p] of Object.entries(parts)) {
       if (!states[key] || (opts.only && key !== opts.only)) continue;
       const cells = engine.SHEET_CELLS[key];
       const res = engine.calculate(states[key], key);
-      edits[p.sheet] = fillSheet(await text(p.sheet), res.inputs, cells, key, res);
+      styles = styles || styleTools(await text("xl/styles.xml"));
+      edits[p.sheet] = fillSheet(await text(p.sheet), res.inputs, cells, key, res, styles, opts.fontScale);
       if (!p.drawing) continue;
       const drawingXml = await text(p.drawing);
       edits[p.drawing] = fillBalloon(drawingXml, states[key].balloon_mark);
@@ -298,6 +359,7 @@
     edits["[Content_Types].xml"] = ct;
     edits["xl/_rels/workbook.xml.rels"] = relsCache["xl/_rels/workbook.xml.rels"].replace(/<Relationship [^>]*calcChain[^>]*\/>/, "");
     edits["xl/workbook.xml"] = edits["xl/workbook.xml"] || wb;
+    if (styles) edits["xl/styles.xml"] = styles.xml;
     if (opts.only) {
       if (!parts[opts.only]) throw new Error("Sheet not in the workbook: " + opts.only);
       if (entries.some(e => e.name === "docProps/app.xml")) edits["docProps/app.xml"] = await text("docProps/app.xml");

@@ -125,7 +125,10 @@ def test_extension_labels(ext, label):
 def test_title_block_defaults_match_excel(case):
     labels = title_block(SstInputs.from_dict(case["inputs"], case["sheet"]))
     for key, expected in case["labels"].items():
-        assert labels[key] == expected, key
+        if key == "doc_no":   # Excel strip holds 20 characters; the page allows 25
+            assert labels[key][:len(expected)] == expected and not any(labels[key][len(expected):])
+        else:
+            assert labels[key] == expected, key
 
 
 def test_title_block_blank_fields_follow_excel_links():
@@ -142,7 +145,9 @@ def test_title_block_overrides_win():
 
 def test_doc_no_one_char_per_box():
     tb = title_block(SstInputs(doc_no="ABC"))
-    assert tb["doc_no"][:4] == ["A", "B", "C", ""] and len(tb["doc_no"]) == 20
+    assert tb["doc_no"][:4] == ["A", "B", "C", ""] and len(tb["doc_no"]) == 25
+    full = title_block(SstInputs(doc_no="O240-T-TL-0S-DC-XXXX-1234"))   # 25 characters
+    assert "".join(full["doc_no"]) == "O240-T-TL-0S-DC-XXXX-1234"
 
 
 def test_balloon_default_is_51():

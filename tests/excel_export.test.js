@@ -97,3 +97,43 @@ for (const only of Object.keys(SHEET_XML)) {
     assert.ok(/tabSelected="1"/.test(xml));
   });
 }
+
+test("doc. no.: 20 cells merged into one strip holding up to 25 characters", async () => {
+  const states = { "SST-BODY": Object.assign(E.defaultInputs("SST-BODY"), { doc_no: "O240-T-TL-0S-DC-XXXX-1234" }) };
+  const { read } = await exportWith(states, "SST-BODY");
+  const xml = await read(SHEET_XML["SST-BODY"]);
+  assert.ok(xml.includes('<mergeCell ref="N80:AG80"/>'));
+  assert.strictEqual(cellText(xml, "N80"), "O 2 4 0 - T - T L - 0 S - D C - X X X X - 1 2 3 4");
+  assert.strictEqual(cellText(xml, "O80"), "");
+  const s = Number(xml.match(/<c r="N80" s="(\d+)"/)[1]);
+  const xf = (await read("xl/styles.xml")).match(/<cellXfs count="\d+">([\s\S]*?)<\/cellXfs>/)[1].match(/<xf [^>]*?(?:\/>|>[\s\S]*?<\/xf>)/g)[s];
+  assert.ok(/horizontal="distributed"/.test(xf), xf);
+});
+
+test("long client name: Excel font made smaller by the page's fit factor", async () => {
+  const states = { "SST-RC": Object.assign(E.defaultInputs("SST-RC"), { client: "POWER GRID CORPORATION OF INDIA LIMITED, SOUTHERN REGION TRANSMISSION SYSTEM" }) };
+  const blob = await X.build(TEMPLATE, states, E, {}, { only: "SST-RC", fontScale: { client: 0.6 } });
+  const entries = X._readZip(new Uint8Array(await blob.arrayBuffer()));
+  const read = async n => new TextDecoder().decode(await X._inflate(entries.find(e => e.name === n)));
+  const xml = await read(SHEET_XML["SST-RC"]), styles = await read("xl/styles.xml");
+  const s = Number(xml.match(/<c r="N65" s="(\d+)"/)[1]);
+  const xf = styles.match(/<cellXfs count="\d+">([\s\S]*?)<\/cellXfs>/)[1].match(/<xf [^>]*?(?:\/>|>[\s\S]*?<\/xf>)/g)[s];
+  const font = styles.match(/<fonts count="\d+"[^>]*>([\s\S]*?)<\/fonts>/)[1].match(/<font>[\s\S]*?<\/font>|<font\/>/g)[Number(xf.match(/fontId="(\d+)"/)[1])];
+  assert.ok(/<sz val="21.5"\/>/.test(font), font);   // 36 pt x 0.6 = 21.6 -> 21.5
+  assert.ok(/Arial Narrow/.test(font) && /<b\/>/.test(font));
+  assert.ok(/<cellXfs count="(\d+)">/.exec(styles)[1] == styles.match(/<cellXfs count="\d+">([\s\S]*?)<\/cellXfs>/)[1].match(/<xf /g).length, "cellXfs count matches");
+});
+
+// every tag in the edited parts must be valid XML at least as far as attributes go (no attribute twice)
+test("edited XML has no repeated attributes", async () => {
+  const states = { "SST-RC": Object.assign(E.defaultInputs("SST-RC"), { doc_no: "O240-T-TL-0S-DC-XXXX-1234" }) };
+  const blob = await X.build(TEMPLATE, states, E, {}, { only: "SST-RC", fontScale: { client: 0.5, job_no: 0.7 } });
+  const entries = X._readZip(new Uint8Array(await blob.arrayBuffer()));
+  for (const name of ["xl/styles.xml", "xl/workbook.xml", "xl/worksheets/sheet3.xml"]) {
+    const xml = new TextDecoder().decode(await X._inflate(entries.find(e => e.name === name)));
+    for (const tag of xml.match(/<[A-Za-z][^>]*>/g)) {
+      const names = [...tag.matchAll(/\s([\w:]+)="/g)].map(m => m[1]);
+      assert.strictEqual(new Set(names).size, names.length, `${name}: ${tag.slice(0, 120)}`);
+    }
+  }
+});

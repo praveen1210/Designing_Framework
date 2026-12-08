@@ -38,6 +38,9 @@ lisp/PROP1_AUTO.LSP         parked until the AutoCAD requirement is final
    type to override, clear to follow again.
    RC: "Conc. level total" (C25) left blank = C27 + C29, like the "2225 = 225 + 2000" on the sheet.
    Job No. and Title (one line per row, as on the drawing) are in the Title block panel.
+   Doc. No. takes up to 25 characters; the strip on the drawing is drawn as 25 boxes.
+   A long client name or Job No. is made smaller to fit its box (the client name never runs
+   behind the logo); the exported Excel uses a matching smaller font.
 3. **Client logo**: pick ADANI / CPTCL / POWERGRID, or **Add logo** to upload another image.
    Added logos are kept in that browser; **Save inputs** puts the logo inside the .json so it
    travels with the file. To make a logo a default for everyone, put it in `logo/` and run

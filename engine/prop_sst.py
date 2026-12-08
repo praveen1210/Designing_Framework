@@ -84,7 +84,8 @@ BASE_CELLS = {
 }
 NOT_SHIFTED = {"top_of_stub_height", "conc_to_gl", "stub_below_gl", "leg_width",
                "leg_size_text_2", "leg_size_text_3", "base_width_conc_lvl"}
-DOC_NO_BASE = "N O P Q R S T U V W X Y Z AA AB AC AD AE AF AG".split()
+DOC_NO_BASE = "N O P Q R S T U V W X Y Z AA AB AC AD AE AF AG".split()   # the 20 Excel cells of the strip
+DOC_NO_BOXES = 25   # the strip is drawn (and exported) as 25 boxes
 
 
 def _build_cells(sheet: str) -> dict:
@@ -264,7 +265,7 @@ def title_block(inp: SstInputs) -> dict:
     }
     t = {k: "" if v is None else str(v) for k, v in t.items()}
     doc = str(inp.doc_no or "")
-    t["doc_no"] = [doc[i] if i < len(doc) else "" for i in range(len(DOC_NO_BASE))]
+    t["doc_no"] = [doc[i] if i < len(doc) else "" for i in range(DOC_NO_BOXES)]
     return t
 
 

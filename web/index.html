@@ -325,7 +325,7 @@
       ["job_no", "Job No.", "text"], ["dsgn_name", "DSGN name", "text"], ["dsgn_date", "DSGN date", "text"],
       ["drwn_name", "DRWN name", "text"], ["drwn_date", "DRWN date", "text"], ["chkd_name", "CHKD name", "text"],
       ["chkd_date", "CHKD date", "link"], ["appd_name", "APPD name", "text"], ["appd_date", "APPD date", "link"],
-      ["doc_no", "Doc. No. (20 boxes)", "doc"],
+      ["doc_no", "Doc. No. (up to 25 boxes)", "doc"],
     ]},
   ];
   const NUM_KEYS = ["top_of_stub_height", "conc_to_gl", "rc_conc_to_gl", "rc_height", "stub_below_gl", "base_width_conc_lvl",
@@ -397,7 +397,7 @@
         let ctl;
         if (kind === "area") ctl = `<textarea data-key="${key}" id="f-${key}" rows="${key === "project" ? 4 : 2}"></textarea>`;
         else if (kind === "title") ctl = `<textarea data-key="${key}" id="f-${key}" class="title-text" rows="5" spellcheck="false" title="One line per row, as on the drawing"></textarea>`;
-        else if (kind === "doc") ctl = `<input data-key="${key}" id="f-${key}" class="doc" maxlength="20" spellcheck="false">`;
+        else if (kind === "doc") ctl = `<input data-key="${key}" id="f-${key}" class="doc" maxlength="25" spellcheck="false">`;
         else if (kind === "logo") ctl = `<div style="width:100%"><div class="logo-row"><select id="logoSel" data-key="logo" aria-label="Client logo"></select>
             <button class="btn-s" id="btnAddLogo" type="button" title="Upload a logo image (PNG/JPG)"><svg class="i"><use href="#i-upload"/></svg>Add logo</button>
             <button class="btn-s" id="btnDelLogo" type="button" title="Remove this added logo from this browser" aria-label="Remove logo"><svg class="i"><use href="#i-trash"/></svg></button></div>
@@ -509,7 +509,6 @@
   function fieldValue(name, res) {
     let m;
     if ((m = name.match(/^table\.(\d+)\.(\w+)$/))) return [Number(res.rows[+m[1]][m[2]]).toFixed(2), false];
-    if ((m = name.match(/^doc_no\.(\d+)$/))) return [res.labels.doc_no[+m[1]], true];
     if (CALC[name]) { const v = res[CALC[name]]; return [/length/.test(name) ? v.toFixed(4) : fmtGeneral(v), false]; }
     if (name === "conc_to_gl") return [fmtGeneral(res.conc_to_gl), true];
     if (name in res.labels) return [res.labels[name], true];
@@ -542,10 +541,35 @@
   }
   const mk = (tag, attrs) => { const el = document.createElementNS(SVGNS, tag); for (const k in attrs) el.setAttribute(k, attrs[k]); return el; };
 
+  // Excel font factor for the fitted one-line fields (client, Job No.): makes the text fit on ONE line in
+  // the space the page uses (beside the logo for the client), because Excel can't wrap around the logo
+  let lastFit = {};
+  const MIN_SHRINK = 0.55;   // shrink a one-line value down to 55 % before wrapping / squeezing
+
+  function drawDocStrip(f, chars, highlight) {   // 20 Excel cells drawn as one strip of N equal boxes
+    const [x0, y0, x1, y1] = f.box, bw = (x1 - x0) / f.boxes, family = fontFamily(f);
+    if (highlight) layer.appendChild(mk("rect", { x: x0, y: y0, width: x1 - x0, height: y1 - y0, fill: "#ffff00", "fill-opacity": .55 }));
+    for (let i = 1; i < f.boxes; i++) {
+      const x = x0 + i * bw;
+      layer.appendChild(mk("line", { x1: x, y1: y0 - f.line / 2, x2: x, y2: y1 + f.line / 2, stroke: "#000", "stroke-width": f.line }));
+    }
+    measureCtx.font = `${f.bold ? "bold " : ""}${f.size}px ${family}`;
+    const widest = Math.max(1, ...chars.map(c => measureCtx.measureText(c).width));
+    const size = Math.min(f.size, f.size * (bw - 4) / widest);
+    const t = mk("text", { "font-family": family, "font-size": size, "text-anchor": "middle", fill: "#000" });
+    if (f.bold) t.setAttribute("font-weight", "bold");
+    chars.forEach((c, i) => { const ts = mk("tspan", { x: x0 + (i + 0.5) * bw, y: (y0 + y1) / 2 + size * 0.35 }); ts.textContent = c; t.appendChild(ts); });
+    t.dataset.field = "doc_no";
+    layer.appendChild(t);
+  }
+
   function drawFields(res, highlight) {
     layer.textContent = "";
-    for (const [name, f] of Object.entries(tpl().fields)) {
+    lastFit = {};
+    const fields = tpl().fields;
+    for (const [name, f] of Object.entries(fields)) {
       const [x0, bY0, x1, bY1] = f.box;
+      if (f.boxes) { drawDocStrip(f, res.labels.doc_no.slice(0, f.boxes), highlight); continue; }
       if (f.image) {   // client logo
         const d = logoData(res.inputs.logo);
         if (highlight) layer.appendChild(mk("rect", { x: x0, y: bY0, width: x1 - x0, height: bY1 - bY0, fill: "#ffff00", "fill-opacity": .35 }));
@@ -560,13 +584,23 @@
       const isNumber = /^-?[\d.]+$/.test(text);
       const align = f.span ? "center" : f.align === "general" ? (isNumber ? "right" : "left") : f.align;
       const family = fontFamily(f), pad = 3;
+      // width the text may use; the client name stays clear of the logo on both sides (it is centred)
+      let roomW = w - 2 * pad - 4;
+      if (name === "client" && fields.logo) roomW = Math.min(roomW, w - 2 * Math.max(0, fields.logo.box[2] - x0 + 10));
       let lines = String(text).split("\n"), size = f.size;
-      if (f.wrap && f.rot !== 90) ({ lines, size } = wrapLines(String(text), f, family, w - 2 * pad - 4, h - 2));
+      if (f.rot !== 90) {
+        measureCtx.font = `${f.bold ? "bold " : ""}${size}px ${family}`;
+        const widest = Math.max(...lines.map(l => measureCtx.measureText(l).width));
+        const oneLine = !f.wrap || name === "client" || name === "job_no";
+        if (name === "client" || name === "job_no") lastFit[name] = Math.min(1, 0.95 * roomW / widest);
+        if (oneLine && widest > roomW) size = Math.max(f.size * MIN_SHRINK, size * roomW / widest);   // shrink to fit
+        if (f.wrap && (!oneLine || widest * size / f.size > roomW)) ({ lines, size } = wrapLines(String(text), { ...f, size }, family, roomW, h - 2));
+      }
       const t = mk("text", { "font-family": family, "font-size": size, "text-anchor": align === "center" ? "middle" : align === "right" ? "end" : "start", fill: "#000" });
       if (f.bold) t.setAttribute("font-weight", "bold");
       const lh = size * 1.1, startDy = -((lines.length - 1) * lh) / 2;
       measureCtx.font = `${f.bold ? "bold " : ""}${size}px ${family}`;
-      const room = (f.rot === 90 ? h : w) - 2 * pad;
+      const room = f.rot === 90 ? h - 2 * pad : roomW;
       lines.forEach((line, i) => {
         const ts = mk("tspan", { x: 0, dy: i === 0 ? startDy + size * 0.35 : lh });
         ts.textContent = line;
@@ -759,7 +793,9 @@
     busy(btnXlsx, "Creating Excel…", async () => {
       try {
         const logos = { [sheet]: await logoPngFor(sheet) };
-        const blob = await window.ExcelExport.build(window.EXCEL_TEMPLATE.data, states, E, logos, { only: sheet });
+        drawFields(lastResult, document.getElementById("chkHighlight").checked);   // refresh the fitted sizes
+        const fontScale = { client: lastFit.client || 1, job_no: lastFit.job_no || 1 };
+        const blob = await window.ExcelExport.build(window.EXCEL_TEMPLATE.data, states, E, logos, { only: sheet, fontScale });
         download(`${fileBase()}_${stamp()}.xlsx`, blob);
         showErr("");
       } catch (e) { showErr("Export Excel failed: " + e.message); }

@@ -72,6 +72,7 @@ VERTICAL_DIM_STACKS = [["plate_dim_1", "plate_dim_2"]]   # 70 / 50
 # Shapes that get a text field: field name -> preset geometry of the shape in the drawing
 SHAPE_FIELDS = {"balloon_mark": "flowChartConnector"}   # empty circle next to the angle size (51)
 LOGO_FIELD = "logo"                                       # client logo picture in the title block
+DOC_NO_BOXES = 25   # the 20 doc. no. cells are redrawn as one strip of 25 boxes
 DPI = 200
 
 
@@ -358,6 +359,23 @@ def main():
                            "size": round((cell.font.sz or 11) * px_per_pt, 1),
                            "bold": bool(cell.font.b), "font": cell.font.name,
                            "wrap": bool(cell.alignment.wrapText)}
+
+    # doc. no.: one strip instead of 20 cells; inner cell lines cleared, the page draws 25 boxes
+    doc = [boxes[k] for k in sorted((k for k in boxes if k.startswith("doc_no.")), key=lambda k: int(k.split(".")[1]))]
+    if doc:
+        sx0, sy0 = min(b[0] for b in doc), min(b[1] for b in doc)
+        sx1, sy1 = max(b[2] for b in doc), max(b[3] for b in doc)
+        dark = bg.mean(axis=2) < 140
+        mid = (sy0 + sy1) // 2
+        line = int(dark[mid, doc[0][2]:doc[1][0]].sum()) or 2       # thickness of the line between box 1 and 2
+        bg[sy0:sy1, sx0:sx1] = 255                                   # keep the strip's outer border only
+        first = ws[names["doc_no.0"]]
+        for k in list(fields):
+            if k.startswith("doc_no."):
+                del fields[k]
+        fields["doc_no"] = {"box": [sx0, sy0, sx1, sy1], "boxes": DOC_NO_BOXES, "line": line,
+                            "size": round((first.font.sz or 11) * px_per_pt, 1), "bold": bool(first.font.b),
+                            "font": first.font.name, "rot": 0, "align": "center", "wrap": False}
 
     for stack in VERTICAL_DIM_STACKS:
         for key, span in vertical_dim_spans(bg, boxes, stack).items():

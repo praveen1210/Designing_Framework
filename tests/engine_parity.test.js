@@ -19,7 +19,12 @@ for (const c of golden.cases) {
   });
   test(`JS title block matches Excel: ${c.name}`, () => {
     const r = calculate(c.inputs, c.sheet);
-    for (const [k, v] of Object.entries(c.labels)) assert.deepStrictEqual(r.labels[k], v, k);
+    for (const [k, v] of Object.entries(c.labels)) {
+      if (k === "doc_no") {   // Excel strip holds 20 characters; the page allows 25
+        assert.deepStrictEqual(r.labels.doc_no.slice(0, v.length), v);
+        assert.ok(r.labels.doc_no.slice(v.length).every(ch => ch === ""));
+      } else assert.deepStrictEqual(r.labels[k], v, k);
+    }
   });
 }
 
@@ -44,6 +49,8 @@ test("title block: blank follows Excel link, override wins, doc no split", () =>
   tb = titleBlock({ rev_checked: "KMR", appd_date: "06.01.27", doc_no: "ABC" });
   assert.strictEqual(tb.rev_checked, "KMR"); assert.strictEqual(tb.appd_date, "06.01.27");
   assert.deepStrictEqual(tb.doc_no.slice(0, 4), ["A", "B", "C", ""]);
+  assert.strictEqual(tb.doc_no.length, 25);
+  assert.strictEqual(titleBlock({ doc_no: "O240-T-TL-0S-DC-XXXX-1234" }).doc_no.join(""), "O240-T-TL-0S-DC-XXXX-1234");
   assert.strictEqual(tb.balloon_mark, "51");
 });
 

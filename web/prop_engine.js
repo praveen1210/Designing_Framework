@@ -71,7 +71,7 @@
     dsgn_date: "03.12.25", drwn_date: "03.12.25",
     chkd_date: "",      // blank = Excel link (DSGN date)
     appd_date: "",      // blank = Excel link (CHKD date)
-    doc_no: "O240-T-TL-0S-DC-XXXX",  // one character per box, 20 boxes
+    doc_no: "O240-T-TL-0S-DC-XXXX",  // one character per box, up to 25 boxes
     job_no: "O24016-T-TL",
     title: TITLE_BODY                 // drawing title (one line per row)
   };
@@ -118,7 +118,8 @@
   };
   const NOT_SHIFTED = ["top_of_stub_height", "conc_to_gl", "stub_below_gl", "leg_width",
     "leg_size_text_2", "leg_size_text_3", "base_width_conc_lvl"];
-  const DOC_NO_BASE = "N O P Q R S T U V W X Y Z AA AB AC AD AE AF AG".split(" ");
+  const DOC_NO_BASE = "N O P Q R S T U V W X Y Z AA AB AC AD AE AF AG".split(" ");   // the 20 Excel cells of the strip
+  const DOC_NO_BOXES = 25;   // the strip is drawn (and exported) as 25 boxes
 
   function buildCells(sheet) {
     const rc = sheet === "SST-RC";
@@ -170,7 +171,7 @@
       dsgn_date: p.dsgn_date, drwn_date: p.drwn_date, chkd_date: chkdDate, appd_date: pick(p.appd_date, chkdDate),
     };
     for (const k in t) t[k] = str(t[k]);
-    t.doc_no = Array.from({ length: DOC_NO_BASE.length }, (_, i) => str(p.doc_no)[i] || "");
+    t.doc_no = Array.from({ length: DOC_NO_BOXES }, (_, i) => str(p.doc_no)[i] || "");
     return t;
   }
 
@@ -229,6 +230,6 @@
     };
   }
 
-  return { SHEETS, SHEET_CELLS, LINK_KEYS, BODY_EXTENSIONS, DEFAULT_INPUTS,
+  return { SHEETS, SHEET_CELLS, LINK_KEYS, BODY_EXTENSIONS, DEFAULT_INPUTS, DOC_NO_BOXES,
            defaultInputs, calculate, titleBlock, extnLabel };
 });
